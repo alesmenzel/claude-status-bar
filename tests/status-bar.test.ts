@@ -167,8 +167,7 @@ const BAND = {
 
 test('draws the band above the prompt on terminal and desktop', async ($, on) => {
   on('session.measure', ($, e) => ({ changed: e.changed }))
-  on('ui.render', () => null as never) // the engine's own band: nothing
-  mock.clock(on, { now: 0 })
+    mock.clock(on, { now: 0 })
   await $.session.measure({
     context: { tokens: 62_000, window: 200_000, percent: 31 },
     rateLimits: [{ kind: 'five_hour', percentUsed: 25 }],
@@ -185,7 +184,6 @@ test('draws the band above the prompt on terminal and desktop', async ($, on) =>
 })
 
 test('draws a placeholder band before any data', async ($, on) => {
-  on('ui.render', () => null as never)
   mock.clock(on, { now: 0 })
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await ui.find({ type: 'Text', text: /--:--/ })).toBeDefined()

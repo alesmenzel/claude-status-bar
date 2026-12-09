@@ -70,14 +70,14 @@ describe('the band above the prompt', () => {
       ...(BAND(160) as object),
       props: { hasSurvey: true, isWorking: false, maxRows: 10, bodyColumns: 160 },
     } as never)
-    expect(await ui.drawn()).toMatchObject({ type: 'Text', children: ['engine'] })
+    expect(await ui.drawn()).toMatchObject({ type: 'engine' })
     await ui.unmount()
   })
 
   test('draws no bar with show false', { options: { show: false } }, async ($, on) => {
     world(on)
     const ui = await $.ui.mount(BAND(160))
-    expect(await ui.drawn()).toMatchObject({ type: 'Text', children: ['engine'] })
+    expect(await ui.drawn()).toMatchObject({ type: 'engine' })
     await ui.unmount()
   })
 

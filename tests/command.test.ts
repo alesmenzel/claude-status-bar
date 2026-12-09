@@ -16,7 +16,7 @@ describe('/status-bar on, off and toggle', () => {
     expect(await slash($, 'off')).toMatchObject({ text: 'Status bar hidden.' })
     expect(w.store.get('isHidden')).toBe(true)
     expect(await isBar()).toBe(false)
-    expect(await ui.find({ type: 'Text', text: 'engine' })).toBeDefined()
+    expect(await ui.drawn()).toMatchObject({ type: 'engine' })
 
     // off again stays off.
     expect(await slash($, 'off')).toMatchObject({ text: 'Status bar hidden.' })

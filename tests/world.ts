@@ -100,8 +100,9 @@ export const world = (on: On, store: Record<string, unknown> = {}): World => {
   on('session.end', ($, e) => ({ sessionId: e.sessionId }))
   on('session.measure', ($, e) => ({ changed: e.changed }))
   on('turn.complete', ($, e) => ({ text: e.answer, usage: e.usage }))
-  // The engine's own band and hint: a Text the tests can tell apart.
-  on('ui.render', ($, e) => $.ui.resolve(e).Text({ children: 'engine' }))
+  // The engine's own hint: a Text the tests can tell apart. The band asks each
+  // plugin for its own row, the test's too: the test draws none.
+  on('ui.render', ($, e, next) => (e.component === 'AbovePrompt' ? next(e) : $.ui.resolve(e).Text({ children: 'engine' })))
 
   return w
 }
