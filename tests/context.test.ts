@@ -98,6 +98,17 @@ describe('stackedMeter', () => {
     expect(runs.filter(r => r.text.startsWith('█')).reduce((n, r) => n + r.text.length, 0)).toBe(6)
   })
 
+  test('fills the tokens of the window when the estimate differs from them', async () => {
+    const fill = (runs: ReturnType<typeof stackedMeter>) => runs.filter(r => r.text.startsWith('█')).reduce((n, r) => n + r.text.length, 0)
+    // The estimate (300k) is past the window; the 127k used fill half of it.
+    const over = { sys: 10_000, mcp: 0, tools: 20_000, conv: 270_000 }
+    expect(fill(stackedMeter(over, 256_000, 40, 127_000))).toBe(20)
+    expect(fill(stackedMeter(over, 256_000, 40))).toBe(40)
+    // The groups keep their shares: conv is 90% of the estimate, 18 of 20 cells.
+    const conv = stackedMeter(over, 256_000, 40, 127_000).find(r => r.color === GROUP_COLORS.conv)
+    expect(conv?.text.length).toBe(18)
+  })
+
   test('draws every cell empty with a zero window', async () => {
     expect(join(stackedMeter({ sys: 10, mcp: 10, tools: 10, conv: 10 }, 0, 8))).toBe('░'.repeat(8))
   })
@@ -154,6 +165,20 @@ describe('splitContext', () => {
       tools: 20,
       conv: 30,
     })
+  })
+
+  test('groups rows by id where the engine sends one', async () => {
+    const withId = (id: ContextCategory['id'], name: string, tokens: number): ContextCategory => ({ ...row(name, tokens), id })
+    expect(
+      splitContext([
+        withId('system_prompt', 'System prompt', 3000),
+        withId('system_tools', 'System tools', 12000),
+        withId('mcp_tools', 'MCP tools', 8000),
+        withId('mcp_instructions', 'Server notes', 1000),
+        withId('skills', 'Skills', 700),
+        withId('messages', 'Conversation', 40000),
+      ]),
+    ).toEqual({ sys: 3700, mcp: 9000, tools: 12000, conv: 40000 })
   })
 
   test('answers zeros for no rows', async () => {

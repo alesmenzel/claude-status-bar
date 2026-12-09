@@ -1,4 +1,4 @@
-import type { Color, ContextCategory, SessionContextUsage, SessionCost, SessionRateLimit } from 'claude-code'
+import type { Color, ContextCategory, ContextCategoryId, SessionContextUsage, SessionCost, SessionRateLimit } from 'claude-code'
 
 import type { StatusBarRun } from '../types'
 
@@ -196,14 +196,20 @@ const EMPTY = '░'
 
 // A fixed-width bar: each cell is 1/width of the window, colored by the group
 // that fills it. With no split, every cell is empty.
-export const stackedMeter = (split: Split | undefined, window: number, width: number): Run[] => {
+//
+// The split is the /context estimate, and its total need not equal the tokens
+// the last response used: with `tokens`, the groups keep their shares and fill
+// `tokens` of the window, so the bar agrees with the figure beside it.
+export const stackedMeter = (split: Split | undefined, window: number, width: number, tokens?: number): Run[] => {
   const runs: Run[] = []
+  const splitTotal = split === undefined ? 0 : GROUPS.reduce((sum, key) => sum + split[key], 0)
+  const scale = tokens === undefined || splitTotal <= 0 ? 1 : tokens / splitTotal
   // Round the running total, not each group, so the cells add up to the fill.
   let total = 0
   let used = 0
   if (split !== undefined && window > 0) {
     for (const key of GROUPS) {
-      total += split[key]
+      total += split[key] * scale
       const n = cells(total / window, width) - used
       used += n
       if (n > 0) runs.push({ text: FILLED.repeat(n), tone: 'value', color: GROUP_COLORS[key] })
@@ -227,17 +233,30 @@ export const contextWindow = (engineWindow: number, contextLimit = 0, tokens?: n
     ? contextLimit
     : engineWindow
 
+const GROUP_OF_ID: Partial<Record<ContextCategoryId, keyof Split>> = {
+  mcp_tools: 'mcp',
+  mcp_instructions: 'mcp',
+  system_tools: 'tools',
+  messages: 'conv',
+}
+
+// The group of a row with no id (an engine that sends none), by its label.
+const groupOfName = (name: string): keyof Split => {
+  const lower = name.toLowerCase()
+  if (lower.includes('mcp')) return 'mcp'
+  if (lower.includes('message')) return 'conv'
+  if (lower.includes('tool')) return 'tools'
+  return 'sys'
+}
+
 // Group the /context rows into the four buckets the bar shows.
 export const splitContext = (categories: readonly ContextCategory[]): Split => {
   const split: Split = { sys: 0, mcp: 0, tools: 0, conv: 0 }
 
   for (const c of categories) {
     if (c.kind !== 'used') continue
-    const name = c.name.toLowerCase()
-    if (name.includes('mcp')) split.mcp += c.tokens
-    else if (name.includes('message')) split.conv += c.tokens
-    else if (name.includes('tool')) split.tools += c.tokens
-    else split.sys += c.tokens
+    const group = c.id === undefined ? groupOfName(c.name) : (GROUP_OF_ID[c.id] ?? 'sys')
+    split[group] += c.tokens
   }
 
   return split

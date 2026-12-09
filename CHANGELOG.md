@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The ctx meter fills to the tokens the last response used. Before, it
+  filled to the /context estimate, which can be much larger, and showed a
+  full bar at `127k/256k`. The groups keep their shares of the estimate.
+- The context groups use the breakdown row `id` (Claude Code 2.1.340), and
+  fall back to the row name when an engine sends no `id`.
+- The tests match Claude Code 2.1.340, where the band asks each plugin for
+  its own row, the test's too.
 - The one-second clock tick restarts when it stops. A refused period or a
   hot reload can stop the tick. Status and turn events now start it again
   when it has not run for 5 seconds.

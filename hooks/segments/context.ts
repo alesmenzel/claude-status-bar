@@ -43,7 +43,7 @@ export const ctx: Segment = {
     const window = context === undefined ? 0 : contextWindow(context.window, contextLimit, context.tokens)
     const isPassed = context !== undefined && isOverLimit(context.window, contextLimit, context.tokens)
     const fraction = usedFraction(context, window)
-    const runs: Run[] = [label('ctx '), ...stackedMeter(data.split, window, ctxCells), label(' ')]
+    const runs: Run[] = [label('ctx '), ...stackedMeter(data.split, window, ctxCells, context?.tokens), label(' ')]
     runs.push(
       value(context?.tokens === undefined ? TOKENS_PLACEHOLDER : kTokens(context.tokens)),
       isPassed
