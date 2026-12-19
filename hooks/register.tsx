@@ -10,13 +10,13 @@ import type {
   Timer,
 } from 'claude-code'
 
-import type { StatusBarRun, StatusBarSegmentResult, StatusBarSegmentSpec } from '../types'
+import type { Activity, StatusBarRun, StatusBarSegmentResult, StatusBarSegmentSpec } from '../types'
 import type { BarData, Run, Segment, SegmentContext } from './segment'
 import { label, runsWidth, splitContext, WIDE_COLUMNS } from './segment'
-import { BUILTIN_SEGMENTS } from './segments'
+import { BUILTIN_SEGMENTS, IDLE } from './segments'
 
 export * from './segment'
-export { BUILTIN_SEGMENTS } from './segments'
+export * from './segments'
 
 // ── Configuration ───────────────────────────────────────────────────────────
 
@@ -27,11 +27,13 @@ export type Position = (typeof POSITIONS)[number]
 
 // `,` separates groups, which the bar spreads over its width; `+` joins
 // segments inside one group.
+// `activity` says what Claude does now: working, waiting on background work,
+// needs you, or idle.
 // The context legend shows on hover over `ctx`; the `legend` id draws it
 // beside the meter for a terminal with no pointer. The limit segments draw
 // only the windows the account reports: 5h and 7d on a Pro or Max plan, the
 // spend limit on an Enterprise seat.
-export const DEFAULT_SEGMENTS = 'limit5h+limit7d+limitSpend,ctx,cost,cache'
+export const DEFAULT_SEGMENTS = 'activity,limit5h+limit7d+limitSpend,ctx,cost,cache'
 
 export type Config = {
   layout: string[][]
@@ -322,6 +324,8 @@ export const ownField = (change: Pick<ConfigSetInput, 'key' | 'provider'>, plugi
 
 const isHidden = atom({ plugin: 'status-bar', key: 'isHidden' } as const, false)
 const HIDDEN_KEY = 'isHidden'
+// In the session's state, not the module: a hot reload keeps it.
+const activity = atom({ plugin: 'status-bar', key: 'activity' } as const, IDLE)
 
 const COMMAND = 'status-bar'
 const USAGE = `/${COMMAND} [on|off|toggle|position above|below|status|segments <list>]`
@@ -357,7 +361,7 @@ function segmentsOf(bar: Bar): ReadonlyMap<string, Segment> {
 
 async function groupsAt($: EngineInterface, bar: Bar, columns: number): Promise<Run[][]> {
   return fit(bar.config.layout, segmentsOf(bar), {
-    data: bar.data,
+    data: { ...bar.data, activity: await read($, activity) },
     now: await $.clock.now(),
     columns,
     budgetUsd: bar.config.budgetUsd,
@@ -434,6 +438,12 @@ async function measure($: EngineInterface, bar: Bar): Promise<void> {
   await refresh($, bar)
 }
 
+async function setActivity($: EngineInterface, bar: Bar, change: (a: Activity, now: number) => Activity): Promise<void> {
+  const now = await $.clock.now()
+  await update($, activity, a => change(a, now))
+  await refresh($, bar)
+}
+
 export const register: Register = (on, options) => {
   const bar: Bar = {
     options,
@@ -487,6 +497,8 @@ export const register: Register = (on, options) => {
       immediate: true,
     })
     bar.hasEnded = false
+    await update($, activity, a => ({ ...IDLE, ...a }))
+    await setActivity($, bar, (a, now) => ({ ...a, since: a.since ?? now }))
     startTick($, bar, await $.clock.now())
     await measure($, bar)
     bar.baseTokens = data.context?.tokens
@@ -555,6 +567,7 @@ export const register: Register = (on, options) => {
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
     if (e.agentId === undefined) {
+      await setActivity($, bar, (a, now) => ({ ...a, isTurnRunning: false, since: now }))
       await measure($, bar)
       // What this turn added to the context, against the last turn's end.
       const tokens = data.context?.tokens
@@ -578,6 +591,7 @@ export const register: Register = (on, options) => {
     data.ctxDelta = undefined
     bar.baseTokens = undefined
     if (e.reason === 'clear' || e.reason === 'resume') {
+      await setActivity($, bar, (_, now) => ({ ...IDLE, since: now }))
       // The process goes on under a new session: keep the clock and re-measure.
       await measure($, bar).catch(() => refresh($, bar))
       bar.baseTokens = data.context?.tokens
@@ -589,6 +603,45 @@ export const register: Register = (on, options) => {
 
     return result
   })
+
+  // The activity segment's events. `session.state` alone reads a turn that
+  // ended with a background shell or a wakeup as idle; the Stop hook's
+  // pending tasks and the ScheduleWakeup result fill that in.
+  on('session.state', async ($, e, next) => {
+    await setActivity($, bar, (a, now) => ({
+      ...a,
+      status: e.status,
+      waitingFor: e.waitingFor ?? null,
+      since: a.status === e.status ? a.since : now,
+    }))
+
+    return next(e)
+  })
+
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined) await setActivity($, bar, (a, now) => ({ ...a, isTurnRunning: true, since: now }))
+
+    return next(e)
+  })
+
+  on('classic.Stop', async ($, e, next) => {
+    const tasks = (e.background_tasks ?? []).map(t => ({ type: t.type, description: t.description }))
+    const crons = (e.session_crons ?? []).length
+    await setActivity($, bar, a => ({ ...a, tasks, crons }))
+
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
+  on('tool.call', { tool: 'ScheduleWakeup' }, async ($, e, next) => {
+    const ran = await next(e)
+    const result = ran.result as { scheduledFor?: number; stopped?: boolean } | null | undefined
+    if (result) {
+      const wakeAt = result.stopped ? null : (result.scheduledFor ?? null)
+      await setActivity($, bar, a => ({ ...a, wakeAt }))
+    }
+
+    return ran
+  }).catch(($, e, next) => next(e))
 
   // Both places are hooked: `/status-bar position` moves the bar at runtime.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {

@@ -10,7 +10,7 @@
     {
       "name": "status-bar",
       "source": "./",
-      "description": "The missing status bar for Claude Code, showing usage: 5h/7d rate limits with reset times, context fill, session cost and the prompt cache timer."
+      "description": "The missing status bar for Claude Code, showing what Claude does now (working, waiting on background work, needs you, idle) and usage: 5h/7d rate limits with reset times, context fill, session cost and the prompt cache timer."
     }
   ]
 }

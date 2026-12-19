@@ -54,7 +54,7 @@ export const configRow = (
 export const statusBarRows = (provider = 'status-bar@inline'): ConfigRow[] => [
   configRow('show', true, provider, 'boolean'),
   configRow('position', 'above', provider, 'choice'),
-  configRow('segments', 'limit5h+limit7d+limitSpend,ctx,cost,cache', provider),
+  configRow('segments', 'activity,limit5h+limit7d+limitSpend,ctx,cost,cache', provider),
   configRow('budgetUsd', 10, provider, 'number'),
 ]
 
@@ -72,6 +72,14 @@ export const world = (on: On, store: Record<string, unknown> = {}): World => {
     commands: [],
     clock: mock.clock(on, { now: 0 }),
   }
+  // The session's state, as the engine keeps it: a value and its version per key.
+  const state = new Map<string, { value: unknown; version: number }>()
+  on('state.get', ($, e) => ({ value: state.get(e.key) ?? { value: undefined, version: 0 } }) as never)
+  on('state.set', ($, e) => {
+    const version = (state.get(e.key)?.version ?? 0) + 1
+    state.set(e.key, { value: e.value, version })
+    return { value: { isSet: true, version } } as never
+  })
   on('store.get', ($, e) => ({ value: w.store.get(e.key) }) as never)
   on('store.set', ($, e) => {
     w.store.set(e.key, e.value)

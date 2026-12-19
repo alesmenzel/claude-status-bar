@@ -54,7 +54,7 @@ describe('the session budget', () => {
     const w = world(on)
     spent(w, 9.5)
     await $.session.start(START)
-    const ui = await $.ui.mount(BAND(160))
+    const ui = await $.ui.mount(BAND(200))
     expect(await costText(ui)).toBe('   $9.50 / $10 ━━━━━━━━  95%')
     const share = (await ui.findAll({ type: 'Text', text: /^ 95%$/ }))[0]!
     expect(share.props.color).toBe('magenta')
@@ -65,7 +65,7 @@ describe('the session budget', () => {
     const w = world(on)
     spent(w, undefined)
     await $.session.start(START)
-    const ui = await $.ui.mount(BAND(160))
+    const ui = await $.ui.mount(BAND(200))
     expect(await costText(ui)).toBe('   $-.-- / $10 ────────  --%')
     const width = (await costText(ui)).length
     for (const usd of [0, 5, 10, 99.99, 150]) {

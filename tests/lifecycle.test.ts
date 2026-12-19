@@ -170,7 +170,7 @@ describe('the status line position', () => {
     w.usage = SOME_USAGE
     await $.session.start(START)
     const last = () => w.statuses.at(-1)
-    expect(last()).toMatch(/^5h  25%  7d  50%  ·  ctx [█░]{20}  62k\/200k  31%  ·  \$1\.24  ·  cache --:--$/)
+    expect(last()).toMatch(/^✓ idle  ·  5h  25%  7d  50%  ·  ctx [█░]{20}  62k\/200k  31%  ·  \$1\.24  ·  cache --:--$/)
     const width = last()!.length
     await slash($, 'off')
     expect(last()).toBeUndefined()
@@ -178,7 +178,7 @@ describe('the status line position', () => {
     expect(last()!.length).toBe(width)
     w.usage = NO_USAGE
     await $.session.end(END_CLEAR)
-    expect(last()).toBe(`5h  25%  7d  50%  ·  ctx ${'░'.repeat(20)}    0/200k   0%  ·  $-.--  ·  cache --:--`)
+    expect(last()).toBe(`✓ idle  ·  5h  25%  7d  50%  ·  ctx ${'░'.repeat(20)}    0/200k   0%  ·  $-.--  ·  cache --:--`)
     expect(last()!.length).toBe(width)
   })
 

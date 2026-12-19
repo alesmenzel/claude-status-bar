@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- A new segment, `activity`, shows what Claude does now: `● working`,
+  `◐ waiting` on background work (shells, subagents, `ScheduleWakeup`
+  timers, crons), `▲ needs you`, or `✓ idle`, with the age of the state in
+  whole minutes (`12m ago`) or the time to the next wakeup (`↻4m`). Hover
+  shows the dialog, the pending tasks or the wakeup time. It is first in the
+  default `segments`. A `segments` list that you set with `/status-bar
+  segments` or in `/config` does not get it: add `activity` to it.
+- With `activity`, the wide bar needs 148 columns (the context meter shrunk
+  to 16 cells) and the narrow bar 79 columns.
 - The 5h and 7d meters are 10 cells long (8 before), so the tick of the
   elapsed time moves in steps of 10% of the window. The wide bar now needs
   142 columns (138 before).

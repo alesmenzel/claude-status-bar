@@ -47,11 +47,30 @@ export type StatusBar = {
   remove: (args: { id: string }) => Promise<StatusBarSegmentResult>
 }
 
+/** A background task that was pending when the last main-loop turn ended. */
+export type ActivityTask = { type: string; description: string }
+
+/**
+ * What Claude does now, as the session's events report it: the engine's
+ * status, whether a main-loop turn runs, what was pending at the last turn's
+ * end, and the next `ScheduleWakeup` time. `since` is when the state last
+ * changed, in ms since the epoch; null before the first event.
+ */
+export type Activity = {
+  status: 'busy' | 'waiting' | 'idle'
+  waitingFor: string | null
+  since: number | null
+  isTurnRunning: boolean
+  tasks: ActivityTask[]
+  crons: number
+  wakeAt: number | null
+}
+
 declare module 'claude-code' {
   interface EngineInterface {
     statusBar: StatusBar
   }
   interface PluginState {
-    'status-bar': { isHidden: boolean }
+    'status-bar': { isHidden: boolean; activity: Activity }
   }
 }

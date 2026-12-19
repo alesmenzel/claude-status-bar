@@ -1,6 +1,6 @@
 import type { Color, ContextCategory, ContextCategoryId, SessionContextUsage, SessionCost, SessionPromptCache, SessionRateLimit } from 'claude-code'
 
-import type { StatusBarRun } from '../types'
+import type { Activity, StatusBarRun } from '../types'
 
 // A run of text in one tone: `label` is the dimmest, `value` (the default)
 // a step brighter, and `color` (a theme key or hex) wins over both.
@@ -25,6 +25,8 @@ export type BarData = {
   // Context tokens the last main-loop turn added (negative after a compaction):
   // the tokens at its end minus those at the end of the turn before it.
   ctxDelta?: number
+  // What Claude does now; missing where no session event has set it.
+  activity?: Activity
 }
 
 // What a segment draws from.

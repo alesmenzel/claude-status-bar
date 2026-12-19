@@ -1,6 +1,6 @@
 # status-bar
 
-The missing status bar for Claude Code, showing usage: 5h/7d rate limits with reset times, context fill, session cost and the prompt cache timer. It draws one line above the prompt, and other mods can add their own segments.
+The missing status bar for Claude Code. It shows what Claude does now (working, waiting on background work, needs you, or idle) and the usage: 5h/7d rate limits with reset times, context fill, session cost and the prompt cache timer. It draws one line above the prompt, and other mods can add their own segments.
 
 ![status-bar above the Claude Code prompt](docs/screenshot.png)
 
@@ -10,6 +10,7 @@ With the pointer over `ctx`, the legend shows in the same cells:
 
 | Segment id | Shows |
 | --- | --- |
+| `activity` | What Claude does now, and since when: `● working 12m ago`, `▲ needs you 2m ago`, `◐ waiting 2 tasks ↻4m`, `✓ idle 1h 30m ago`. The states are under **Activity** below. Hover to see what the state is about: the dialog Claude waits on (`permission prompt`) or the start of the state (`Esc stops it since 14:32`), the pending tasks (`shell: npm test, agent: review +1`) or the time of the next wakeup (`wakes at 14:35`). |
 | `limit5h` | The 5-hour rate-limit window, as the last API response reported it, and its reset time in local 24h time: `5h ━━━──┼────  25% ↻12:20`. The tick (`┼`, or `╋` in the filled part) marks how much of the window has passed. Hover to see the time until the reset: `5h resets in 2h 34m 23s`. |
 | `limit7d` | The 7-day rate-limit window and its reset day and time: `7d ━─────────  12% ↻Mon 09:00`. Hover to see the time until the reset. |
 | `limitSpend` | The account's spend limit as a percentage, when Claude Code reports one (an Enterprise seat's usage budget, a gateway spend limit): `spend ━───────  10%`. Claude Code gives no dollar figure. Hover to see the time until the reset, when Claude Code reports one. |
@@ -18,7 +19,18 @@ With the pointer over `ctx`, the legend shows in the same cells:
 | `cost` | The session cost, for example `$1.24`. `~$1.24` marks an estimate: the cost includes a model with no known price, which Claude Code prices at the rates of another model. With a `budgetUsd` above 0, also the budget, a meter and the percentage: `$1.24 / $10 ━─────── 12%`. |
 | `cache` | The time (mm:ss) until the prompt cache of the main conversation expires, as Claude Code reports it. Each request moves the expiry, also inside a turn. Hover to see when the cache was written: `cached at 14:32`. |
 
-The `5h`, `7d`, spend and budget meters turn blue above 50%, orange above 75% and magenta above 90%. The cache timer uses the same colors for the elapsed part of the TTL. The other segments show `--` placeholders until the data arrives, so the bar does not change shape. When the bar does not fit, it drops the `legend` segment and shrinks the context bar. Below 110 columns, or when that is not enough, it uses a narrow form without the 5h, 7d and budget meters, the reset times and the context delta. If the narrow form is too wide, the groups at the right go.
+The `5h`, `7d`, spend and budget meters turn blue above 50%, orange above 75% and magenta above 90%. The cache timer uses the same colors for the elapsed part of the TTL. The other segments show `--` placeholders until the data arrives, so the bar does not change shape. When the bar does not fit, it drops the `legend` segment and shrinks the context bar. Below 110 columns, or when that is not enough, it uses a narrow form without the 5h, 7d and budget meters, the reset times, the context delta and the activity details. The narrow `activity` segment shows only the icon and the state word (`● working`); hover shows the age or the next wakeup. If the narrow form is too wide, the groups at the right go.
+
+**Activity.** The `activity` segment shows one of four states, in this order of priority:
+
+| State | Meaning |
+| --- | --- |
+| `▲ needs you` | Claude is paused until you answer the prompt or dialog below. |
+| `● working` | Claude runs a turn now. Press Esc to stop it. |
+| `◐ waiting` | The turn ended, but background work is pending: shells, subagents (`agent`), a `ScheduleWakeup` timer (`↻4m`) or scheduled crons. Claude starts again by itself when the work ends or the wakeup fires. You can type now. |
+| `✓ idle` | Nothing runs and nothing is scheduled. Claude waits for your next prompt. |
+
+The times use whole minutes (`<1m`, `10m`, `1h 30m`). The segment uses only events that Claude Code sends: the session status, the start and end of each main-loop turn, the background tasks and crons that the `Stop` hook reports, and the `scheduledFor` time in the result of the `ScheduleWakeup` tool. It uses no model calls and no tokens. The task list updates when a turn ends: when a background task ends and Claude does not start a new turn, the segment shows the task until the next turn ends. When a `/loop` ends without a `ScheduleWakeup` call that stops it, the segment shows the wakeup until its time passes.
 
 **Plan detection.** The limit segments show only the windows that your account reports. A Pro or Max plan shows `5h` and `7d`. An Enterprise seat has no 5h or 7d window, so it shows `spend` in their place. Before the first API response of the process, the bar shows no limit segment. An account that reports no window (for example an API key) shows no limit segment. The windows stay on the bar after `/clear`, because they belong to the account and not to the conversation.
 
@@ -88,7 +100,7 @@ Set the options in the `/config` menu, or in `settings.json` under `pluginConfig
 | --- | --- | --- |
 | `show` | `true` | `false` hides the bar. |
 | `position` | `above` | `above`: a band above the prompt. `below`: under the prompt, after the hint line. `status`: plain text in the status line. |
-| `segments` | `limit5h+limit7d+limitSpend,ctx,cost,cache` | `,` separates groups, which the bar spreads across the width. `+` joins segments in one group. Unknown ids are ignored. |
+| `segments` | `activity,limit5h+limit7d+limitSpend,ctx,cost,cache` | `,` separates groups, which the bar spreads across the width. `+` joins segments in one group. Unknown ids are ignored. |
 | `budgetUsd` | `0` | An optional budget of your own for one conversation, in USD. `0`: the cost segment shows the spend only. Claude Code gives mods no account budget in dollars. |
 | `contextLimit` | `0` | A lower context limit of your own, in tokens, for example `256000`. When it is lower than the model's window, `ctx` counts against it (`62k/256k  24%`). When the context goes past it, `ctx` counts against the model's window again (`320k/1.0M  32%`) and shows the window figure in magenta. `0` or a value above the window: the model's window. |
 
@@ -139,7 +151,7 @@ export const register: Register = on => {
 
 - A run has `text`, an optional `tone` (`label` or `value`, the default) and an optional `color` (a theme key or `#rrggbb`).
 - `hoverRuns` is optional. The bar pads the normal and the hover view to one width, so nothing moves. The status line never shows it.
-- Add the id to `segments` to place it, for example `limit5h+limit7d,ctx,cost,cache,clock`.
+- Add the id to `segments` to place it, for example `activity,limit5h+limit7d,ctx,cost,cache,clock`.
 - The bar draws new segment data on its 1-second tick.
 - `$.statusBar.remove({ id })` removes a segment. Both calls return `{ id, isPlaced }`.
 - A custom segment cannot replace a built-in id.

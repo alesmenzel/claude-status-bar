@@ -23,7 +23,7 @@ const hoverOf = (runs: readonly Run[]) => runs.find(r => r.hoverRuns !== undefin
 
 describe('the default segments', () => {
   test('show the legend on hover over ctx, not beside it', async () => {
-    expect(DEFAULT_SEGMENTS).toBe('limit5h+limit7d+limitSpend,ctx,cost,cache')
+    expect(DEFAULT_SEGMENTS).toBe('activity,limit5h+limit7d+limitSpend,ctx,cost,cache')
     expect(LAYOUT.flat()).not.toContain('legend')
     const groups = fit(LAYOUT, BUILTINS, { data: FULL, now: 0, columns: 200, budgetUsd: 10, localTime: UTC })
     expect(groups.map(join).join('')).not.toContain('■')
@@ -164,8 +164,8 @@ describe('the drawn hover area', () => {
     world(on)
     const ui = await $.ui.mount(BAND(160))
     const root = (await ui.drawn()) as unknown as { children: { type: string; key?: string }[] }
-    // No limit window is reported yet: ctx is the one hover area.
-    expect(root.children.map(c => c.type)).toEqual(['Box', 'Text', 'Text'])
+    // No limit window is reported yet: activity and ctx are the hover areas.
+    expect(root.children.map(c => c.type)).toEqual(['Box', 'Box', 'Text', 'Text'])
     await ui.unmount()
   })
 
