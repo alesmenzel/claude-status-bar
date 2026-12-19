@@ -37,14 +37,12 @@ describe('the band above the prompt', () => {
     await ui.unmount()
   })
 
-  test('starts the cache timer at the first main-loop response and counts down', async ($, on) => {
+  test('counts down to the expiry the engine reports after a turn', async ($, on) => {
     const w = world(on)
     await $.session.start(START)
     const ui = await $.ui.mount(BAND(160))
     expect(await ui.find({ type: 'Text', text: 'cache --:--' })).toBeDefined()
-    // A subagent's turn does not start the timer.
-    await $.turn.complete({ ...(TURN as object), agentId: 'a1' } as never)
-    expect(await ui.find({ type: 'Text', text: 'cache --:--' })).toBeDefined()
+    w.usage = { ...NO_USAGE, promptCache: { isWarm: true, expiresAt: 3_600_000, ttl: '1h' } }
     await $.turn.complete(TURN)
     expect(await ui.find({ type: 'Text', text: 'cache 59:59' })).toBeDefined()
     await w.clock.advance(3_600_000 - 272_000)
@@ -54,12 +52,19 @@ describe('the band above the prompt', () => {
     await ui.unmount()
   })
 
-  test('counts down from 5 minutes with cacheTtl 5m', { options: { cacheTtl: '5m' } }, async ($, on) => {
+  test('moves the countdown when a request inside a turn moves the expiry', async ($, on) => {
     const w = world(on)
     await $.session.start(START)
-    await $.turn.complete(TURN)
-    await w.clock.advance(26_000)
     const ui = await $.ui.mount(BAND(160))
+    await w.clock.advance(26_000)
+    await $.session.measure({
+      context: NO_USAGE.context,
+      rateLimits: [],
+      promptCache: { isWarm: true, expiresAt: 26_000 + 300_000, ttl: '5m' },
+      changed: ['promptCache'],
+    })
+    expect(await ui.find({ type: 'Text', text: 'cache 04:59' })).toBeDefined()
+    await w.clock.advance(26_000)
     expect(await ui.find({ type: 'Text', text: 'cache 04:34' })).toBeDefined()
     await ui.unmount()
   })

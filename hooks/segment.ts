@@ -1,4 +1,4 @@
-import type { Color, ContextCategory, ContextCategoryId, SessionContextUsage, SessionCost, SessionRateLimit } from 'claude-code'
+import type { Color, ContextCategory, ContextCategoryId, SessionContextUsage, SessionCost, SessionPromptCache, SessionRateLimit } from 'claude-code'
 
 import type { StatusBarRun } from '../types'
 
@@ -20,8 +20,8 @@ export type BarData = {
   context?: SessionContextUsage
   split?: Split
   cost?: SessionCost
-  // When the main loop last got a response, in ms since the epoch.
-  lastResponseAt?: number
+  // The main conversation's prompt cache, as the engine reports it.
+  promptCache?: SessionPromptCache
   // Context tokens the last main-loop turn added (negative after a compaction):
   // the tokens at its end minus those at the end of the turn before it.
   ctxDelta?: number
@@ -48,8 +48,6 @@ export type SegmentContext = {
   // the engine's window. It only ever lowers the window, and only until the
   // tokens pass it (contextWindow).
   contextLimit?: number
-  // The prompt cache lifetime in ms.
-  ttlMs: number
   // Reads a time (ms since the epoch) as the local wall clock; left out, the
   // system's local time zone. Tests pass a fixed zone.
   localTime?: LocalTime

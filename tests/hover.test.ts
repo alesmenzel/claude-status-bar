@@ -25,7 +25,7 @@ describe('the default segments', () => {
   test('show the legend on hover over ctx, not beside it', async () => {
     expect(DEFAULT_SEGMENTS).toBe('limit5h+limit7d+limitSpend,ctx,cost,cache')
     expect(LAYOUT.flat()).not.toContain('legend')
-    const groups = fit(LAYOUT, BUILTINS, { data: FULL, now: 0, columns: 200, budgetUsd: 10, ttlMs: HOUR, localTime: UTC })
+    const groups = fit(LAYOUT, BUILTINS, { data: FULL, now: 0, columns: 200, budgetUsd: 10, localTime: UTC })
     expect(groups.map(join).join('')).not.toContain('■')
     expect(hoverOf(groups[1]!)!.map(r => r.text).join('')).toContain('■ conv  20k')
   })
@@ -79,7 +79,7 @@ describe('the ctx hover view', () => {
   })
 
   test('is left out of the plain-text status line', async () => {
-    const groups = fit(LAYOUT, BUILTINS, { data: FULL, now: 0, columns: 100, budgetUsd: 10, ttlMs: HOUR, localTime: UTC })
+    const groups = fit(LAYOUT, BUILTINS, { data: FULL, now: 0, columns: 100, budgetUsd: 10, localTime: UTC })
     expect(plainText(groups)).not.toContain('■')
   })
 })
@@ -118,7 +118,7 @@ describe('custom hoverRuns', () => {
     const segments = new Map([...BUILTINS, ['tip', tip('t', 'x'.repeat(40))]])
     const layout = parseLayout('limit5h+limit7d,ctx,cost,cache,tip')
     for (let columns = 0; columns <= 260; columns += 3) {
-      const groups = fit(layout, segments, { data: FULL, now: 0, columns, budgetUsd: 10, ttlMs: HOUR, localTime: UTC })
+      const groups = fit(layout, segments, { data: FULL, now: 0, columns, budgetUsd: 10, localTime: UTC })
       expect(widthOf(groups)).toBeLessThanOrEqual(columns)
       for (const runs of groups) {
         const hover = hoverOf(runs)
@@ -126,7 +126,7 @@ describe('custom hoverRuns', () => {
       }
     }
     // Cut to 10 columns, the one group left has no hover view.
-    const cut = fit(parseLayout('ctx'), BUILTINS, { data: FULL, now: 0, columns: 10, budgetUsd: 10, ttlMs: HOUR })
+    const cut = fit(parseLayout('ctx'), BUILTINS, { data: FULL, now: 0, columns: 10, budgetUsd: 10 })
     expect(cut[0]!.some(r => r.hoverRuns !== undefined || r.area !== undefined)).toBe(false)
   })
 })

@@ -36,7 +36,8 @@ export const FULL: BarData = {
   context: { tokens: 62_000, window: 200_000, percent: 31 },
   split: { sys: 10_000, mcp: 10_000, tools: 20_000, conv: 20_000 },
   cost: { usd: 1.237 },
-  lastResponseAt: 0,
+  // Written at 0, so it expires an hour later.
+  promptCache: { isWarm: true, expiresAt: HOUR, ttl: '1h' },
 }
 
 // The same session on an Enterprise seat: a spend limit and no 5h or 7d window.
@@ -60,7 +61,6 @@ export const ctxOf = (data: BarData, form: Form = 'wide', over: Partial<SegmentC
   isCrowded: form !== 'wide',
   ctxCells: form === 'narrow' ? 20 : 40,
   budgetUsd: 10,
-  ttlMs: HOUR,
   localTime: UTC,
   ...over,
 })

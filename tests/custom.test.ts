@@ -124,7 +124,7 @@ describe('customSegment', () => {
     const all = new Map(segments).set('wide', wide)
     const layout = parseLayout('limit5h+limit7d,ctx+legend,cost,cache,wide')
     for (const columns of [80, 120, 160, 220]) {
-      expect(widthOf(fit(layout, all, { data: FULL, now: 0, columns, budgetUsd: 10, ttlMs: HOUR }))).toBeLessThanOrEqual(columns)
+      expect(widthOf(fit(layout, all, { data: FULL, now: 0, columns, budgetUsd: 10 }))).toBeLessThanOrEqual(columns)
     }
   })
 })

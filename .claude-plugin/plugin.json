@@ -35,13 +35,6 @@
       "title": "Context limit (tokens)",
       "description": "A context ceiling of your own, in tokens, e.g. 256000: the ctx segment's window figure, meter and percentage count against it (62k/256k) instead of the model's window. Once the context goes past it, ctx shows the model's window again (320k/1.0M), with the window figure in magenta. A value above the model's window is ignored. 0 (the default) uses the model's window.",
       "default": 0
-    },
-    "cacheTtl": {
-      "type": "string",
-      "title": "Prompt cache TTL",
-      "description": "The prompt cache lifetime the timer counts down from.",
-      "default": "1h",
-      "options": ["1h", "5m"]
     }
   }
 }

@@ -40,7 +40,6 @@ describe('readConfig', () => {
       position: 'above',
       budgetUsd: 0,
       contextLimit: 0,
-      ttlMs: HOUR,
       isShown: true,
     })
   })
@@ -85,11 +84,5 @@ describe('readConfig', () => {
     for (const contextLimit of [0, -1, 'abc', Number.NaN, Number.POSITIVE_INFINITY, null, undefined]) {
       expect(readConfig({ contextLimit: contextLimit as never }).contextLimit, String(contextLimit)).toBe(0)
     }
-  })
-
-  test('reads the cache TTL, 1h for any other value', async () => {
-    expect(readConfig({ cacheTtl: '5m' }).ttlMs).toBe(FIVE_MIN)
-    expect(readConfig({ cacheTtl: '1h' }).ttlMs).toBe(HOUR)
-    expect(readConfig({ cacheTtl: '10m' }).ttlMs).toBe(HOUR)
   })
 })

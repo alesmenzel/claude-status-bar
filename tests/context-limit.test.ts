@@ -140,7 +140,7 @@ describe('the ctx segment with a contextLimit', () => {
 
   test('keeps the bar within its columns', async () => {
     for (let columns = 0; columns <= 260; columns += 7) {
-      const base = { now: 0, columns, budgetUsd: 0, ttlMs: HOUR, localTime: UTC, contextLimit: 256_000 }
+      const base = { now: 0, columns, budgetUsd: 0, localTime: UTC, contextLimit: 256_000 }
       expect(widthOf(fit(LAYOUT, BUILTINS, { ...base, data: at(320_000) }))).toBeLessThanOrEqual(columns)
     }
   })

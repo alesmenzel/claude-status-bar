@@ -40,7 +40,7 @@ const full: BarData = {
   context: { tokens: 62_000, window: 200_000, percent: 31 },
   split: { sys: 10_000, mcp: 10_000, tools: 20_000, conv: 20_000 },
   cost: { usd: 1.237 },
-  lastResponseAt: 0,
+  promptCache: { isWarm: true, expiresAt: 3_600_000, ttl: '1h' },
 }
 const empty: BarData = { rateLimits: [] }
 
@@ -52,7 +52,6 @@ const ctxAt = (data: BarData, columns: number, now = 3_600_000 - 272_000): Segme
   isCrowded: columns < 110,
   ctxCells: columns < 110 ? 20 : 40,
   budgetUsd: 10,
-  ttlMs: 3_600_000,
 })
 const join = (runs: readonly Run[]): string => runs.map(r => r.text).join('')
 const texts = (data: BarData, columns: number, now?: number): string[] =>
@@ -219,7 +218,7 @@ test('draws the bar under the prompt hint with position below', { options: { pos
 })
 
 test('shrinks the context meter, then goes narrow, so the bar fits its width', async () => {
-  const base = { data: full, now: 0, budgetUsd: 10, ttlMs: 3_600_000 }
+  const base = { data: full, now: 0, budgetUsd: 10 }
   for (const columns of [220, 200, 160, 130, 110, 80]) {
     expect(widthOf(fit(LAYOUT, BUILTINS, { ...base, columns }))).toBeLessThanOrEqual(columns)
   }

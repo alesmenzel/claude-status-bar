@@ -89,7 +89,7 @@ describe('the windows an account has', () => {
   test('draw nothing until a response reports the window', async () => {
     for (const segment of [limit5h, limit7d, limitSpend]) {
       expect(segment.render(ctxOf(EMPTY))).toBeNull()
-      expect(segment.render(ctxOf({ rateLimits: [], lastResponseAt: 0 }))).toBeNull()
+      expect(segment.render(ctxOf({ rateLimits: [], promptCache: FULL.promptCache }))).toBeNull()
     }
   })
 

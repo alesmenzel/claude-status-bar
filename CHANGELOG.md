@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The cache timer counts down to the expiry that Claude Code reports
+  (`promptCache.expiresAt`). Before, it counted from the end of the last
+  turn, so in a long turn it showed `00:00` while the cache was warm.
+- The `cacheTtl` option is removed. The timer uses the TTL that Claude
+  Code reports.
 - The 5h and 7d meters show a tick at the part of the window that has
   passed: `5h ━━──┼─── 25%` is half way to the reset. The tick is `╋` in
   the filled part and `┼` in the rest. A window with no reset time and a

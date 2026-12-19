@@ -33,14 +33,11 @@ export type Position = (typeof POSITIONS)[number]
 // spend limit on an Enterprise seat.
 export const DEFAULT_SEGMENTS = 'limit5h+limit7d+limitSpend,ctx,cost,cache'
 
-const TTL_MS = { '1h': 60 * 60 * 1000, '5m': 5 * 60 * 1000 } as const
-
 export type Config = {
   layout: string[][]
   position: Position
   budgetUsd: number
   contextLimit: number
-  ttlMs: number
   isShown: boolean
 }
 
@@ -68,7 +65,6 @@ export const readConfig = (options: PluginOptions): Config => {
     position: isPosition(options.position) ? options.position : 'above',
     budgetUsd: Number.isFinite(budget) && budget > 0 ? budget : 0,
     contextLimit: Number.isFinite(limit) && limit > 0 ? Math.round(limit) : 0,
-    ttlMs: TTL_MS[options.cacheTtl === '5m' ? '5m' : '1h'],
     isShown: options.show !== false,
   }
 }
@@ -366,7 +362,6 @@ async function groupsAt($: EngineInterface, bar: Bar, columns: number): Promise<
     columns,
     budgetUsd: bar.config.budgetUsd,
     contextLimit: bar.config.contextLimit,
-    ttlMs: bar.config.ttlMs,
   })
 }
 
@@ -434,6 +429,7 @@ async function measure($: EngineInterface, bar: Bar): Promise<void> {
   bar.data.context = usage.context
   keepLimits(bar, usage.rateLimits)
   bar.data.cost = usage.cost
+  bar.data.promptCache = usage.promptCache
   if (usage.context.breakdown !== undefined) bar.data.split = splitContext(usage.context.breakdown.categories)
   await refresh($, bar)
 }
@@ -549,6 +545,7 @@ export const register: Register = (on, options) => {
     data.context = e.context
     keepLimits(bar, e.rateLimits)
     data.cost = e.cost
+    data.promptCache = e.promptCache
     await refresh($, bar)
     await keepTicking($, bar)
 
@@ -557,9 +554,7 @@ export const register: Register = (on, options) => {
 
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
-    // Subagent turns use their own cache prefix; track the main loop only.
     if (e.agentId === undefined) {
-      if (e.usage !== undefined) data.lastResponseAt = await $.clock.now()
       await measure($, bar)
       // What this turn added to the context, against the last turn's end.
       const tokens = data.context?.tokens
@@ -577,7 +572,7 @@ export const register: Register = (on, options) => {
   on('session.end', async ($, e, next) => {
     const result = await next(e)
     // The conversation's figures go; the bar keeps its shape with placeholders.
-    data.lastResponseAt = undefined
+    data.promptCache = undefined
     data.split = undefined
     data.cost = undefined
     data.ctxDelta = undefined

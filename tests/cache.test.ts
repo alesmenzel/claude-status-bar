@@ -4,8 +4,12 @@ import type { BarData } from '../hooks/register'
 import { cache } from '../hooks/segments'
 import { ctxOf, EMPTY, FIVE_MIN, HOUR, join } from './fixtures'
 
-const answered = (at: number): BarData => ({ rateLimits: [], lastResponseAt: at })
-const runs = (now: number, ttlMs = HOUR, data: BarData = answered(0)) => cache.render(ctxOf(data, 'wide', { now, ttlMs }))!
+// A cache the engine wrote at `at`, with the TTL of `ttlMs`.
+const answered = (at: number, ttlMs = HOUR): BarData => ({
+  rateLimits: [],
+  promptCache: { isWarm: true, expiresAt: at + ttlMs, ttl: ttlMs === HOUR ? '1h' : '5m' },
+})
+const runs = (now: number, ttlMs = HOUR, data: BarData = answered(0, ttlMs)) => cache.render(ctxOf(data, 'wide', { now }))!
 const draw = (now: number, ttlMs = HOUR) => join(runs(now, ttlMs))
 const color = (now: number, ttlMs = HOUR) => runs(now, ttlMs).at(-1)!.color
 
@@ -31,10 +35,12 @@ describe('cache segment', () => {
     expect(draw(10 * HOUR)).toBe('cache 00:00')
   })
 
-  test('reads --:-- before the first response', async () => {
+  test('reads --:-- while nothing is cached', async () => {
     const placeholder = cache.render(ctxOf(EMPTY))!
     expect(join(placeholder)).toBe('cache --:--')
     expect(placeholder.every(r => r.color === undefined)).toBe(true)
+    const cold: BarData = { rateLimits: [], promptCache: { isWarm: false, ttl: '1h' } }
+    expect(join(cache.render(ctxOf(cold)))).toBe('cache --:--')
   })
 
   test('counts down from 5 minutes with the 5m TTL', async () => {
@@ -51,11 +57,19 @@ describe('cache segment', () => {
     }
   })
 
-  test('counts from the last response, not from zero', async () => {
+  test('counts down to the engine\'s expiry, not from zero', async () => {
     const at = 1_000_000
     expect(join(runs(at + 26_000, HOUR, answered(at)))).toBe('cache 59:34')
-    // A response time ahead of the clock reads as a fresh cache.
+    // An expiry more than a TTL ahead of the clock reads as a fresh cache.
     expect(join(runs(at - 5000, HOUR, answered(at)))).toBe('cache 59:59')
+  })
+
+  test('shows the time the cache was written on hover', async () => {
+    const hover = (data: BarData) => join(cache.hover!(ctxOf(data), 15))
+    // Written at 0: 00:00 UTC.
+    expect(hover(answered(0))).toBe('cached at 00:00')
+    expect(hover(answered(14 * HOUR + 32 * 60_000, FIVE_MIN))).toBe('cached at 14:32')
+    expect(cache.hover!(ctxOf(EMPTY), 15)).toBeNull()
   })
 
   test('colors the clock by the elapsed part of the 1h TTL', async () => {

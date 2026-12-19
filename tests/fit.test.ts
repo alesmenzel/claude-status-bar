@@ -4,7 +4,7 @@ import type { BarData, Run } from '../hooks/register'
 import { compose, CTX_CELLS, fit, parseLayout, plainText, WIDE_COLUMNS, widthOf } from '../hooks/register'
 import { BUILTINS, ctxOf, EMPTY, ENTERPRISE, FULL, HOUR, join, LAYOUT, limits, LIMITS_ONLY, UTC } from './fixtures'
 
-const base = (data: BarData, columns: number, budgetUsd = 10) => ({ data, now: HOUR / 4, columns, budgetUsd, ttlMs: HOUR, localTime: UTC })
+const base = (data: BarData, columns: number, budgetUsd = 10) => ({ data, now: HOUR / 4, columns, budgetUsd, localTime: UTC })
 const fitAt = (columns: number, data: BarData = FULL, layout = LAYOUT, budgetUsd = 10) =>
   fit(layout, BUILTINS, base(data, columns, budgetUsd))
 const texts = (groups: readonly (readonly Run[])[]) => groups.map(join)
@@ -153,7 +153,7 @@ describe('no layout shift', () => {
         context: { tokens, window: 1_000_000, percent },
         split: { sys: tokens, mcp: tokens, tools: tokens, conv: tokens },
         cost: { usd },
-        lastResponseAt: 0,
+        promptCache: FULL.promptCache,
       }
       expect(widthOf(fitAt(160, data)), `${percent}% $${usd} ${tokens}`).toBe(width)
     }

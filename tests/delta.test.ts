@@ -67,7 +67,7 @@ describe('the ctx delta', () => {
   })
 
   test('keeps the bar its width from the placeholder to any delta', async () => {
-    const base = { now: HOUR / 4, budgetUsd: 10, ttlMs: HOUR, localTime: UTC }
+    const base = { now: HOUR / 4, budgetUsd: 10, localTime: UTC }
     for (const columns of [80, 120, 160, 200, 240]) {
       const width = widthOf(fit(LAYOUT, BUILTINS, { ...base, data: LIMITS_ONLY, columns }))
       for (const ctxDelta of [0, 5, -5, 950, 4100, -12_000, 999_999, -2e6]) {
