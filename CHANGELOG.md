@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The 5h and 7d meters show a tick at the part of the window that has
+  passed: `5h ━━──┼─── 25%` is half way to the reset. The tick is `╋` in
+  the filled part and `┼` in the rest. A window with no reset time and a
+  narrow bar show no tick.
 - The ctx meter fills to the tokens the last response used. Before, it
   filled to the /context estimate, which can be much larger, and showed a
   full bar at `127k/256k`. The groups keep their shares of the estimate.

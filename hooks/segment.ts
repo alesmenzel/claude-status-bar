@@ -171,15 +171,18 @@ const cells = (fraction: number, width: number): number =>
 
 export const METER_WIDTH = 8
 
-// A thin meter: the filled part in the level color, the rest dim.
-export const meter = (fraction: number, width: number): Run[] => {
+// A thin meter: the filled part in the level color, the rest dim. With
+// `marker` (a fraction), one cell shows a tick at that point: `╋` in the
+// filled part, `┼` in the rest.
+export const meter = (fraction: number, width: number, marker?: number): Run[] => {
   const full = cells(fraction, width)
   const color = levelColor(fraction)
+  const filled = (text: string): Run => ({ text, tone: 'value', ...(color === undefined ? {} : { color }) })
+  const at = marker === undefined ? -1 : Math.max(0, Math.min(width - 1, Math.floor(marker * width)))
+  const line = (start: number, end: number, glyph: string, tick: string): string =>
+    Array.from({ length: end - start }, (_, i) => (start + i === at ? tick : glyph)).join('')
 
-  return [
-    { text: '━'.repeat(full), tone: 'value', ...(color === undefined ? {} : { color }) },
-    label('─'.repeat(width - full)),
-  ]
+  return [filled(line(0, full, '━', '╋')), label(line(full, width, '─', '┼'))]
 }
 
 export const GROUPS = ['sys', 'tools', 'mcp', 'conv'] as const

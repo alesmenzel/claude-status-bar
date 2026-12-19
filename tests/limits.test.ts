@@ -4,7 +4,7 @@ import { describe, expect, test } from 'claude-code/testing'
 import type { BarData } from '../hooks/register'
 import { dayAndTime, fixedLocalTime, parseTime, systemLocalTime, timeOfDay } from '../hooks/register'
 import { durationText, limit5h, limit7d, limitSpend, resetHover } from '../hooks/segments/limits'
-import { colorOf, ctxOf, drawOf, EMPTY, ENTERPRISE, FULL, join, limits, limitsResetting, RESET_5H, RESET_7D } from './fixtures'
+import { colorOf, ctxOf, drawOf, EMPTY, ENTERPRISE, FULL, HOUR, join, limits, limitsResetting, RESET_5H, RESET_7D } from './fixtures'
 
 const at = (percent: number, form: 'wide' | 'narrow' = 'wide') =>
   limit5h.render(ctxOf({ rateLimits: limits(percent) }, form))
@@ -16,6 +16,22 @@ describe('limit segments', () => {
     expect(drawOf('limit7d', ctxOf(FULL))).toBe('7d ━━━━────  50% ↻Mon 09:00')
     // The spend limit has no reset time.
     expect(drawOf('limitSpend', ctxOf(ENTERPRISE))).toBe('spend ━───────  10%')
+  })
+
+  test('mark how much of the window has passed', async () => {
+    const reset5h = Date.parse(RESET_5H)
+    const at5h = (elapsed: number, form: 'wide' | 'narrow' = 'wide') =>
+      drawOf('limit5h', ctxOf(FULL, form, { now: reset5h - (1 - elapsed) * 5 * HOUR }))
+    expect(at5h(0)).toBe('5h ╋━──────  25% ↻12:20')
+    expect(at5h(0.5)).toBe('5h ━━──┼───  25% ↻12:20')
+    expect(at5h(0.999)).toBe('5h ━━─────┼  25% ↻12:20')
+    // In the filled part of the meter, the tick is heavy.
+    expect(at5h(0.2)).toBe('5h ━╋──────  25% ↻12:20')
+    // Before the window starts and on a narrow bar, no tick.
+    expect(at5h(-0.1)).toBe('5h ━━──────  25% ↻12:20')
+    expect(at5h(0.5, 'narrow')).toBe('5h  25%')
+    const now7d = Date.parse(RESET_7D) - 3.5 * 24 * HOUR
+    expect(drawOf('limit7d', ctxOf(FULL, 'wide', { now: now7d }))).toBe('7d ━━━━┼───  50% ↻Mon 09:00')
   })
 
   test('draw the percentage alone on a narrow bar', async () => {

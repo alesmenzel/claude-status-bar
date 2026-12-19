@@ -18,9 +18,19 @@ import {
 
 // How a window's reset time reads: the time of day for the 5h window, the
 // weekday and time for the 7d one. Each has a placeholder of its own width.
-type ResetForm = { format: (clock: WallClock) => string; placeholder: string }
-const TIME_OF_DAY: ResetForm = { format: timeOfDay, placeholder: CLOCK_PLACEHOLDER }
-const DAY_AND_TIME: ResetForm = { format: dayAndTime, placeholder: DAY_TIME_PLACEHOLDER }
+// `lengthMs` is how long the window lasts.
+type ResetForm = { format: (clock: WallClock) => string; placeholder: string; lengthMs: number }
+const TIME_OF_DAY: ResetForm = { format: timeOfDay, placeholder: CLOCK_PLACEHOLDER, lengthMs: 5 * 3_600_000 }
+const DAY_AND_TIME: ResetForm = { format: dayAndTime, placeholder: DAY_TIME_PLACEHOLDER, lengthMs: 7 * 86_400_000 }
+
+// The part of the window that has passed (0 to 1); undefined with no reset
+// time, or when `now` is not inside the window.
+export const windowElapsed = (reset: ResetForm | undefined, resetsAt: number | undefined, now: number): number | undefined => {
+  if (reset === undefined || resetsAt === undefined) return undefined
+  const elapsed = 1 - (resetsAt - now) / reset.lengthMs
+
+  return elapsed >= 0 && elapsed < 1 ? elapsed : undefined
+}
 
 // The glyph before a reset time.
 export const RESET_GLYPH = '↻'
@@ -56,21 +66,22 @@ export const resetHover = (name: string, resetsAt: number, now: number, width: n
   return forms.find(runs => runsWidth(runs) <= width) ?? null
 }
 
-// A rate-limit window: `5h ━━────── 25% ↻12:20`, or `5h  25%` on a narrow
+// A rate-limit window: `5h ━━──┼─── 25% ↻12:20`, where the tick marks how
+// much of the window has passed (none with no reset time), or `5h  25%` on a narrow
 // bar, which drops the meter and the reset time; the reset time reads
 // `--:--` when the engine gives none. A window draws nothing until an API
 // response reports it, so an account with no such window (an Enterprise seat
 // has no 5h or 7d window) never shows it. On hover, the time until it resets.
 const limitSegment = (id: string, kind: SessionRateLimit['kind'], name: string, reset?: ResetForm): Segment => ({
   id,
-  render: ({ data, isNarrow, localTime = systemLocalTime }: SegmentContext): Run[] | null => {
+  render: ({ data, isNarrow, now, localTime = systemLocalTime }: SegmentContext): Run[] | null => {
     const limit = data.rateLimits.find(r => r.kind === kind)
     if (limit === undefined) return null
+    const at = parseTime(limit.resetsAt)
     const runs: Run[] = [label(`${name} `)]
-    if (!isNarrow) runs.push(...meter(limit.percentUsed / 100, METER_WIDTH), label(' '))
+    if (!isNarrow) runs.push(...meter(limit.percentUsed / 100, METER_WIDTH, windowElapsed(reset, at, now)), label(' '))
     runs.push(percentRun(limit.percentUsed / 100))
     if (reset !== undefined && !isNarrow) {
-      const at = parseTime(limit.resetsAt)
       runs.push(label(` ${RESET_GLYPH}`), value(at === undefined ? reset.placeholder : reset.format(localTime(at))))
     }
 
