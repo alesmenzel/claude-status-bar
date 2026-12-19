@@ -48,31 +48,31 @@ describe('fit', () => {
   // The bar with the legend beside the meter, for a terminal with no pointer.
   const LEGEND = parseLayout('limit5h+limit7d,ctx+legend,cost,cache')
 
-  test('draws the default bar wide, meters and reset times, from 138 columns', async () => {
+  test('draws the default bar wide, meters and reset times, from 142 columns', async () => {
     const groups = fitAt(260)
-    expect(texts(groups)[0]).toBe('5h ━━──────  25% ↻12:20  7d ━━━━────  50% ↻Mon 09:00')
+    expect(texts(groups)[0]).toBe('5h ━━━───────  25% ↻12:20  7d ━━━━━─────  50% ↻Mon 09:00')
     expect(texts(groups)[1]).toBe(`ctx ${'█'.repeat(12)}${'░'.repeat(28)}  62k/200k  31%   +--`)
     expect(ctxCellsOf(groups)).toBe(CTX_CELLS.wide)
-    expect(widthOf(groups)).toBe(162)
-    expect(ctxCellsOf(fitAt(150))).toBe(28)
-    expect(ctxCellsOf(fitAt(138))).toBe(16)
-    expect(texts(fitAt(138))[0]).toContain('↻Mon 09:00')
+    expect(widthOf(groups)).toBe(166)
+    expect(ctxCellsOf(fitAt(154))).toBe(28)
+    expect(ctxCellsOf(fitAt(142))).toBe(16)
+    expect(texts(fitAt(142))[0]).toContain('↻Mon 09:00')
   })
 
   test('draws the legend beside the meter where the layout names it and it fits', async () => {
     const groups = fitAt(260, FULL, LEGEND)
     expect(texts(groups)[1]).toContain('■ conv  20k')
-    expect(widthOf(groups)).toBe(213)
-    expect(ctxCellsOf(fitAt(196, FULL, LEGEND))).toBe(23)
+    expect(widthOf(groups)).toBe(217)
+    expect(ctxCellsOf(fitAt(200, FULL, LEGEND))).toBe(23)
     // 16 cells is as far as the wide form shrinks; then the legend goes.
-    expect(ctxCellsOf(fitAt(189, FULL, LEGEND))).toBe(16)
-    expect(texts(fitAt(189, FULL, LEGEND))[1]).toContain('■')
-    expect(texts(fitAt(188, FULL, LEGEND)).join('')).not.toContain('■')
-    expect(ctxCellsOf(fitAt(188, FULL, LEGEND))).toBe(CTX_CELLS.wide)
+    expect(ctxCellsOf(fitAt(193, FULL, LEGEND))).toBe(16)
+    expect(texts(fitAt(193, FULL, LEGEND))[1]).toContain('■')
+    expect(texts(fitAt(192, FULL, LEGEND)).join('')).not.toContain('■')
+    expect(ctxCellsOf(fitAt(192, FULL, LEGEND))).toBe(CTX_CELLS.wide)
   })
 
-  test('goes narrow, without meters, reset times or delta, below 138 columns', async () => {
-    const groups = fitAt(137)
+  test('goes narrow, without meters, reset times or delta, below 142 columns', async () => {
+    const groups = fitAt(141)
     expect(texts(groups)[0]).toBe('5h  25%  7d  50%')
     expect(texts(groups)[1]).toBe(`ctx ${'█'.repeat(6)}${'░'.repeat(14)}  62k/200k  31%`)
     expect(texts(groups)[2]).toBe('   $1.24 / $10  12%')
@@ -89,7 +89,7 @@ describe('fit', () => {
     expect(WIDE_COLUMNS).toBe(110)
     const one = parseLayout('limit5h')
     expect(texts(fitAt(109, FULL, one))).toEqual(['5h  25%'])
-    expect(texts(fitAt(110, FULL, one))).toEqual(['5h ━━──────  25% ↻12:20'])
+    expect(texts(fitAt(110, FULL, one))).toEqual(['5h ━━━───────  25% ↻12:20'])
     const ctxOnly = parseLayout('ctx')
     expect(ctxCellsOf(fitAt(109, FULL, ctxOnly))).toBe(CTX_CELLS.narrow)
     expect(ctxCellsOf(fitAt(110, FULL, ctxOnly))).toBe(CTX_CELLS.wide)
@@ -119,11 +119,11 @@ describe('fit', () => {
   })
 
   test('fills the bar exactly as far as the meter can shrink', async () => {
-    for (let columns = 138; columns <= 162; columns++) expect(widthOf(fitAt(columns))).toBe(columns)
+    for (let columns = 142; columns <= 166; columns++) expect(widthOf(fitAt(columns))).toBe(columns)
     for (let columns = 77; columns <= 91; columns++) expect(widthOf(fitAt(columns))).toBe(columns)
     const legend = parseLayout('limit5h+limit7d,ctx+legend,cost,cache')
-    for (let columns = 189; columns <= 213; columns++) expect(widthOf(fitAt(columns, FULL, legend))).toBe(columns)
-    for (let columns = 138; columns <= 162; columns++) expect(widthOf(fitAt(columns, FULL, legend))).toBe(columns)
+    for (let columns = 193; columns <= 217; columns++) expect(widthOf(fitAt(columns, FULL, legend))).toBe(columns)
+    for (let columns = 142; columns <= 166; columns++) expect(widthOf(fitAt(columns, FULL, legend))).toBe(columns)
   })
 })
 

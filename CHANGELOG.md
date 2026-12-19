@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The 5h and 7d meters are 10 cells long (8 before), so the tick of the
+  elapsed time moves in steps of 10% of the window. The wide bar now needs
+  142 columns (138 before).
 - The cost segment marks an estimate with `~` (`~$1.24`) when the cost
   includes a model with no known price (`hasUnknownPrice`). From $1000 an
   estimate drops the cents (`~$1235`), so the segment keeps its width.
@@ -11,7 +14,7 @@
 - The `cacheTtl` option is removed. The timer uses the TTL that Claude
   Code reports.
 - The 5h and 7d meters show a tick at the part of the window that has
-  passed: `5h ━━──┼─── 25%` is half way to the reset. The tick is `╋` in
+  passed: `5h ━━━──┼──── 25%` is half way to the reset. The tick is `╋` in
   the filled part and `┼` in the rest. A window with no reset time and a
   narrow bar show no tick.
 - The ctx meter fills to the tokens the last response used. Before, it

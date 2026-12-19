@@ -10,8 +10,8 @@ With the pointer over `ctx`, the legend shows in the same cells:
 
 | Segment id | Shows |
 | --- | --- |
-| `limit5h` | The 5-hour rate-limit window, as the last API response reported it, and its reset time in local 24h time: `5h ━━──┼───  25% ↻12:20`. The tick (`┼`, or `╋` in the filled part) marks how much of the window has passed. Hover to see the time until the reset: `5h resets in 2h 34m 23s`. |
-| `limit7d` | The 7-day rate-limit window and its reset day and time: `7d ━─────── 12% ↻Mon 09:00`. Hover to see the time until the reset. |
+| `limit5h` | The 5-hour rate-limit window, as the last API response reported it, and its reset time in local 24h time: `5h ━━━──┼────  25% ↻12:20`. The tick (`┼`, or `╋` in the filled part) marks how much of the window has passed. Hover to see the time until the reset: `5h resets in 2h 34m 23s`. |
+| `limit7d` | The 7-day rate-limit window and its reset day and time: `7d ━─────────  12% ↻Mon 09:00`. Hover to see the time until the reset. |
 | `limitSpend` | The account's spend limit as a percentage, when Claude Code reports one (an Enterprise seat's usage budget, a gateway spend limit): `spend ━───────  10%`. Claude Code gives no dollar figure. Hover to see the time until the reset, when Claude Code reports one. |
 | `ctx` | The context window fill, then the tokens the last main-thread turn added: `62k/200k  31% +4.1k`. Each cell has the color of the group that fills it. Hover over the segment to see the legend in its place (see below). The delta reads `+--` until the bar has an earlier figure to compare with (after the first or second turn). It starts again after `/clear` and is negative after a compaction. The percentage turns blue, orange and magenta above 50%, 75% and 90% of the window, or of `contextLimit` when that is lower. |
 | `legend` | The context split: system prompt and memory (`sys`), built-in tools (`tools`), MCP tools (`mcp`), messages (`conv`). Not in the default bar: use `ctx+legend` on a terminal without mouse support. |

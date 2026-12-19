@@ -12,8 +12,8 @@ const resetting = (rateLimits: SessionRateLimit[]): BarData => ({ rateLimits })
 
 describe('limit segments', () => {
   test('draw a meter, the percentage and the reset time on a wide bar', async () => {
-    expect(drawOf('limit5h', ctxOf(FULL))).toBe('5h ━━──────  25% ↻12:20')
-    expect(drawOf('limit7d', ctxOf(FULL))).toBe('7d ━━━━────  50% ↻Mon 09:00')
+    expect(drawOf('limit5h', ctxOf(FULL))).toBe('5h ━━━───────  25% ↻12:20')
+    expect(drawOf('limit7d', ctxOf(FULL))).toBe('7d ━━━━━─────  50% ↻Mon 09:00')
     // The spend limit has no reset time.
     expect(drawOf('limitSpend', ctxOf(ENTERPRISE))).toBe('spend ━───────  10%')
   })
@@ -22,16 +22,16 @@ describe('limit segments', () => {
     const reset5h = Date.parse(RESET_5H)
     const at5h = (elapsed: number, form: 'wide' | 'narrow' = 'wide') =>
       drawOf('limit5h', ctxOf(FULL, form, { now: reset5h - (1 - elapsed) * 5 * HOUR }))
-    expect(at5h(0)).toBe('5h ╋━──────  25% ↻12:20')
-    expect(at5h(0.5)).toBe('5h ━━──┼───  25% ↻12:20')
-    expect(at5h(0.999)).toBe('5h ━━─────┼  25% ↻12:20')
+    expect(at5h(0)).toBe('5h ╋━━───────  25% ↻12:20')
+    expect(at5h(0.5)).toBe('5h ━━━──┼────  25% ↻12:20')
+    expect(at5h(0.999)).toBe('5h ━━━──────┼  25% ↻12:20')
     // In the filled part of the meter, the tick is heavy.
-    expect(at5h(0.2)).toBe('5h ━╋──────  25% ↻12:20')
+    expect(at5h(0.25)).toBe('5h ━━╋───────  25% ↻12:20')
     // Before the window starts and on a narrow bar, no tick.
-    expect(at5h(-0.1)).toBe('5h ━━──────  25% ↻12:20')
+    expect(at5h(-0.1)).toBe('5h ━━━───────  25% ↻12:20')
     expect(at5h(0.5, 'narrow')).toBe('5h  25%')
     const now7d = Date.parse(RESET_7D) - 3.5 * 24 * HOUR
-    expect(drawOf('limit7d', ctxOf(FULL, 'wide', { now: now7d }))).toBe('7d ━━━━┼───  50% ↻Mon 09:00')
+    expect(drawOf('limit7d', ctxOf(FULL, 'wide', { now: now7d }))).toBe('7d ━━━━━┼────  50% ↻Mon 09:00')
   })
 
   test('draw the percentage alone on a narrow bar', async () => {
@@ -41,8 +41,8 @@ describe('limit segments', () => {
   })
 
   test('keep the meter and reset time on a crowded (not narrow) bar', async () => {
-    expect(drawOf('limit5h', ctxOf(FULL, 'crowded'))).toBe('5h ━━──────  25% ↻12:20')
-    expect(drawOf('limit7d', ctxOf(FULL, 'crowded'))).toBe('7d ━━━━────  50% ↻Mon 09:00')
+    expect(drawOf('limit5h', ctxOf(FULL, 'crowded'))).toBe('5h ━━━───────  25% ↻12:20')
+    expect(drawOf('limit7d', ctxOf(FULL, 'crowded'))).toBe('7d ━━━━━─────  50% ↻Mon 09:00')
   })
 
   test('take the same width with and without data, in every form', async () => {
@@ -63,10 +63,10 @@ describe('limit segments', () => {
   })
 
   test('fill the meter by the percentage used', async () => {
-    expect(join(at(0))).toBe('5h ────────   0% ↻--:--')
-    expect(join(at(100))).toBe('5h ━━━━━━━━ 100% ↻--:--')
+    expect(join(at(0))).toBe('5h ──────────   0% ↻--:--')
+    expect(join(at(100))).toBe('5h ━━━━━━━━━━ 100% ↻--:--')
     // Over 100% the meter stays full and keeps its width.
-    expect(join(at(130))).toBe('5h ━━━━━━━━ 130% ↻--:--')
+    expect(join(at(130))).toBe('5h ━━━━━━━━━━ 130% ↻--:--')
   })
 
   test('color the meter and percentage just above 50%, 75% and 90%', async () => {
@@ -161,12 +161,12 @@ describe('reset times', () => {
 
   test('read the reset in the local zone the bar is given', async () => {
     const draw = (id: string, offset: number) => drawOf(id, ctxOf(FULL, 'wide', { localTime: fixedLocalTime(offset) }))
-    expect(draw('limit5h', 60)).toBe('5h ━━──────  25% ↻13:20')
-    expect(draw('limit5h', -5 * 60)).toBe('5h ━━──────  25% ↻07:20')
-    expect(draw('limit5h', 12 * 60)).toBe('5h ━━──────  25% ↻00:20')
+    expect(draw('limit5h', 60)).toBe('5h ━━━───────  25% ↻13:20')
+    expect(draw('limit5h', -5 * 60)).toBe('5h ━━━───────  25% ↻07:20')
+    expect(draw('limit5h', 12 * 60)).toBe('5h ━━━───────  25% ↻00:20')
     // Across midnight the weekday moves with the time.
-    expect(draw('limit7d', -10 * 60)).toBe('7d ━━━━────  50% ↻Sun 23:00')
-    expect(draw('limit7d', 15 * 60)).toBe('7d ━━━━────  50% ↻Tue 00:00')
+    expect(draw('limit7d', -10 * 60)).toBe('7d ━━━━━─────  50% ↻Sun 23:00')
+    expect(draw('limit7d', 15 * 60)).toBe('7d ━━━━━─────  50% ↻Tue 00:00')
   })
 
   test('draw every weekday in three letters and a 24h clock', async () => {
@@ -190,13 +190,13 @@ describe('reset times', () => {
   })
 
   test('draw the placeholder when the engine gives no reset time or an unreadable one', async () => {
-    expect(drawOf('limit5h', ctxOf(resetting(limitsResetting(25, 50, [undefined, undefined]))))).toBe('5h ━━──────  25% ↻--:--')
-    expect(drawOf('limit7d', ctxOf(resetting(limitsResetting(25, 50, ['', 'not a date']))))).toBe('7d ━━━━────  50% ↻--- --:--')
+    expect(drawOf('limit5h', ctxOf(resetting(limitsResetting(25, 50, [undefined, undefined]))))).toBe('5h ━━━───────  25% ↻--:--')
+    expect(drawOf('limit7d', ctxOf(resetting(limitsResetting(25, 50, ['', 'not a date']))))).toBe('7d ━━━━━─────  50% ↻--- --:--')
   })
 
   test('read a reset with a zone offset in the timestamp', async () => {
     const data = resetting(limitsResetting(25, 50, ['2026-10-25T14:20:00+02:00', RESET_7D]))
-    expect(drawOf('limit5h', ctxOf(data))).toBe('5h ━━──────  25% ↻12:20')
+    expect(drawOf('limit5h', ctxOf(data))).toBe('5h ━━━───────  25% ↻12:20')
   })
 })
 

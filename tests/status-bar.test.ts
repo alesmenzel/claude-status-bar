@@ -86,7 +86,7 @@ describe('status-bar', () => {
 
 test('draws meters and the context split on a wide bar', async () => {
   expect(texts(full, 160)).toEqual([
-    '5h ━━──────  25% ↻--:--  7d ━━━━────  50% ↻--- --:--',
+    '5h ━━━───────  25% ↻--:--  7d ━━━━━─────  50% ↻--- --:--',
     'ctx ████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░  62k/200k  31%   +--  ■ sys  10k  ■ tools  20k  ■ mcp  10k  ■ conv  20k',
     '   $1.24 / $10 ━───────  12%',
     'cache 04:32',

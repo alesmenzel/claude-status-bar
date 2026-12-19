@@ -20,6 +20,10 @@ import {
 // weekday and time for the 7d one. Each has a placeholder of its own width.
 // `lengthMs` is how long the window lasts.
 type ResetForm = { format: (clock: WallClock) => string; placeholder: string; lengthMs: number }
+
+// The 5h and 7d meters are longer than the others, so the tick of the
+// elapsed time has a finer step: 10% of the window.
+export const WINDOW_METER_WIDTH = 10
 const TIME_OF_DAY: ResetForm = { format: timeOfDay, placeholder: CLOCK_PLACEHOLDER, lengthMs: 5 * 3_600_000 }
 const DAY_AND_TIME: ResetForm = { format: dayAndTime, placeholder: DAY_TIME_PLACEHOLDER, lengthMs: 7 * 86_400_000 }
 
@@ -66,7 +70,7 @@ export const resetHover = (name: string, resetsAt: number, now: number, width: n
   return forms.find(runs => runsWidth(runs) <= width) ?? null
 }
 
-// A rate-limit window: `5h ━━──┼─── 25% ↻12:20`, where the tick marks how
+// A rate-limit window: `5h ━━━──┼──── 25% ↻12:20`, where the tick marks how
 // much of the window has passed (none with no reset time), or `5h  25%` on a narrow
 // bar, which drops the meter and the reset time; the reset time reads
 // `--:--` when the engine gives none. A window draws nothing until an API
@@ -79,7 +83,7 @@ const limitSegment = (id: string, kind: SessionRateLimit['kind'], name: string, 
     if (limit === undefined) return null
     const at = parseTime(limit.resetsAt)
     const runs: Run[] = [label(`${name} `)]
-    if (!isNarrow) runs.push(...meter(limit.percentUsed / 100, METER_WIDTH, windowElapsed(reset, at, now)), label(' '))
+    if (!isNarrow) runs.push(...meter(limit.percentUsed / 100, reset === undefined ? METER_WIDTH : WINDOW_METER_WIDTH, windowElapsed(reset, at, now)), label(' '))
     runs.push(percentRun(limit.percentUsed / 100))
     if (reset !== undefined && !isNarrow) {
       runs.push(label(` ${RESET_GLYPH}`), value(at === undefined ? reset.placeholder : reset.format(localTime(at))))
