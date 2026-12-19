@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The cost segment marks an estimate with `~` (`~$1.24`) when the cost
+  includes a model with no known price (`hasUnknownPrice`). From $1000 an
+  estimate drops the cents (`~$1235`), so the segment keeps its width.
 - The cache timer counts down to the expiry that Claude Code reports
   (`promptCache.expiresAt`). Before, it counted from the end of the last
   turn, so in a long turn it showed `00:00` while the cache was warm.

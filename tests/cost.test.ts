@@ -23,6 +23,16 @@ describe('cost segment', () => {
     expect(draw(EMPTY, 'wide', 0)).toBe('   $-.--')
   })
 
+  test('marks a cost with an unknown model price as an estimate', async () => {
+    const estimate: BarData = { rateLimits: [], cost: { usd: 1.237, hasUnknownPrice: true } }
+    expect(draw(estimate)).toBe('  ~$1.24 / $10 ━───────  12%')
+    expect(draw(estimate, 'wide', 0)).toBe('  ~$1.24')
+    expect(cost.render(ctxOf(estimate, 'wide', { budgetUsd: 0 }))![0]).toEqual({ text: '  ~', tone: 'label' })
+    // From $1000 an estimate drops the cents.
+    expect(draw({ rateLimits: [], cost: { usd: 1234.56, hasUnknownPrice: true } }, 'wide', 0)).toBe('  ~$1235')
+    expect(draw({ rateLimits: [], cost: { usd: 999.99, hasUnknownPrice: true } }, 'wide', 0)).toBe('~$999.99')
+  })
+
   test('draws placeholders before the session has a cost', async () => {
     expect(draw(EMPTY)).toBe('   $-.-- / $10 ────────  --%')
     expect(draw(EMPTY, 'narrow')).toBe('   $-.-- / $10  --%')
@@ -38,6 +48,8 @@ describe('cost segment', () => {
       const width = draw(EMPTY, form, budgetUsd).length
       for (const usd of [0, 0.004, 0.05, 5, 9.99, 10, 99.99, 100, 1234.56, 9999.99]) {
         expect(draw(spent(usd), form, budgetUsd).length, `$${usd} ${form} budget ${budgetUsd}`).toBe(width)
+        const estimate: BarData = { rateLimits: [], cost: { usd, hasUnknownPrice: true } }
+        expect(draw(estimate, form, budgetUsd).length, `~$${usd} ${form} budget ${budgetUsd}`).toBe(width)
       }
     }
   })
