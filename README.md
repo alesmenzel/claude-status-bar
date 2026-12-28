@@ -17,7 +17,7 @@ With the pointer over `ctx`, the legend shows in the same cells:
 | `ctx` | The context window fill, then the tokens the last main-thread turn added: `62k/200k  31% +4.1k`. Each cell has the color of the group that fills it. Hover over the segment to see the legend in its place (see below). The delta reads `+--` until the bar has an earlier figure to compare with (after the first or second turn). It starts again after `/clear` and is negative after a compaction. The percentage turns blue, orange and magenta above 50%, 75% and 90% of the window, or of `contextLimit` when that is lower. |
 | `legend` | The context split: system prompt and memory (`sys`), built-in tools (`tools`), MCP tools (`mcp`), messages (`conv`). Not in the default bar: use `ctx+legend` on a terminal without mouse support. |
 | `cost` | The session cost, for example `$1.24`. `~$1.24` marks an estimate: the cost includes a model with no known price, which Claude Code prices at the rates of another model. With a `budgetUsd` above 0, also the budget, a meter and the percentage: `$1.24 / $10 ━─────── 12%`. |
-| `cache` | The time (mm:ss) until the prompt cache of the main conversation expires, as Claude Code reports it. Each request moves the expiry, also inside a turn. Hover to see when the cache was written: `cached at 14:32`. |
+| `cache` | The time (mm:ss) until the prompt cache of the main conversation expires, as Claude Code reports it. Each request moves the expiry, also inside a turn. Hover to see when the cache was written: `cached at 14:32`. When the cache is cold, hover shows the tokens that the next request writes to it again: `recache 62k`. |
 
 The `5h`, `7d`, spend and budget meters turn blue above 50%, orange above 75% and magenta above 90%. The cache timer uses the same colors for the elapsed part of the TTL. The other segments show `--` placeholders until the data arrives, so the bar does not change shape. When the bar does not fit, it drops the `legend` segment and shrinks the context bar. Below 110 columns, or when that is not enough, it uses a narrow form without the 5h, 7d and budget meters, the reset times, the context delta and the activity details. The narrow `activity` segment shows only the icon and the state word (`● working`); hover shows the age or the next wakeup. If the narrow form is too wide, the groups at the right go.
 
@@ -27,10 +27,10 @@ The `5h`, `7d`, spend and budget meters turn blue above 50%, orange above 75% an
 | --- | --- |
 | `▲ needs you` | Claude is paused until you answer the prompt or dialog below. |
 | `● working` | Claude runs a turn now. Press Esc to stop it. |
-| `◐ waiting` | The turn ended, but background work is pending: shells, subagents (`agent`), a `ScheduleWakeup` timer (`↻4m`) or scheduled crons. Claude starts again by itself when the work ends or the wakeup fires. You can type now. |
+| `◐ waiting` | The turn ended, but background work is pending: shells, subagents (`agent`), a `ScheduleWakeup` timer (`↻4m`) or scheduled crons (`↻7m` to the next run, or `1 cron`). Claude starts again by itself when the work ends or the wakeup fires. You can type now. |
 | `✓ idle` | Nothing runs and nothing is scheduled. Claude waits for your next prompt. |
 
-The times use whole minutes (`<1m`, `10m`, `1h 30m`). The segment uses only events that Claude Code sends: the session status, the start and end of each main-loop turn, the background tasks and crons that the `Stop` hook reports, and the `scheduledFor` time in the result of the `ScheduleWakeup` tool. It uses no model calls and no tokens. The task list updates when a turn ends: when a background task ends and Claude does not start a new turn, the segment shows the task until the next turn ends. When a `/loop` ends without a `ScheduleWakeup` call that stops it, the segment shows the wakeup until its time passes.
+The times use whole minutes (`<1m`, `10m`, `1h 30m`). The segment uses only events that Claude Code sends: the session status, the start and end of each main-loop turn, the background tasks and crons that the `Stop` hook reports, and the times in the results of the `ScheduleWakeup`, `CronCreate`, `CronList` and `CronDelete` tools. It uses no model calls and no tokens. The task list updates when a turn ends: when a background task ends and Claude does not start a new turn, the segment shows the task until the next turn ends. When a `/loop` ends without a `ScheduleWakeup` or `CronDelete` call that stops it, the segment shows the wakeup until its time passes. After a recurring cron runs, the segment shows `1 cron` until a cron tool reports the next run.
 
 **Plan detection.** The limit segments show only the windows that your account reports. A Pro or Max plan shows `5h` and `7d`. An Enterprise seat has no 5h or 7d window, so it shows `spend` in their place. Before the first API response of the process, the bar shows no limit segment. An account that reports no window (for example an API key) shows no limit segment. The windows stay on the bar after `/clear`, because they belong to the account and not to the conversation.
 
@@ -41,8 +41,7 @@ The times use whole minutes (`<1m`, `10m`, `1h 30m`). The segment uses only even
 Install it from this repository's marketplace, in Claude Code:
 
 ```
-/plugin marketplace add alesmenzel/claude-status-bar
-/plugin install status-bar@alesmenzel
+/plugin install status-bar --marketplace alesmenzel/claude-status-bar
 ```
 
 To get a new version, see [Updating](#updating).

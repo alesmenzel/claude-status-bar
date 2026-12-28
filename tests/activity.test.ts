@@ -34,7 +34,7 @@ describe('describeTasks', () => {
   test('names two tasks and counts the rest', () => {
     const tasks = [
       { type: 'shell', description: 'npm test' },
-      { type: 'agent', description: 'review' },
+      { type: 'subagent', description: 'review' },
       { type: 'shell', description: 'build' },
     ]
     expect(describeTasks(tasks)).toBe('shell: npm test, agent: review +1')
@@ -56,6 +56,11 @@ describe('the activity state', () => {
     expect(activityState({ ...IDLE, status: 'busy' }, NOW)).toBe('waiting')
   })
 
+  test('a scheduled cron is waiting, also once its reported run has passed', () => {
+    expect(activityState({ ...IDLE, crons: 1 }, NOW)).toBe('waiting')
+    expect(activityState({ ...IDLE, crons: 1, cronRuns: [{ id: 'c1', nextAt: NOW - 1 }] }, NOW)).toBe('waiting')
+  })
+
   test('a wakeup in the past is idle', () => {
     expect(activityState({ ...IDLE, wakeAt: NOW - 1 }, NOW)).toBe('idle')
   })
@@ -73,6 +78,14 @@ describe('the activity segment', () => {
     expect(draw({ ...IDLE, tasks, wakeAt: NOW + 4 * MIN })).toBe('◐ waiting 2 tasks ↻4m')
     expect(draw({ ...IDLE, status: 'busy' })).toBe('◐ waiting agent')
     expect(draw({ ...IDLE, tasks: tasks.slice(1), crons: 2 })).toBe('◐ waiting 1 task 2 crons')
+  })
+
+  test('shows the earliest of the wakeup and the cron runs ahead', () => {
+    const cronRuns = [{ id: 'past', nextAt: NOW - MIN }, { id: 'c1', nextAt: NOW + 7 * MIN }, { id: 'c2', nextAt: NOW + 20 * MIN }]
+    expect(draw({ ...IDLE, crons: 3, cronRuns })).toBe('◐ waiting ↻7m')
+    expect(draw({ ...IDLE, crons: 3, cronRuns, wakeAt: NOW + 4 * MIN })).toBe('◐ waiting ↻4m')
+    expect(draw({ ...IDLE, crons: 1, cronRuns: cronRuns.slice(0, 1) })).toBe('◐ waiting 1 cron')
+    expect(hover({ ...IDLE, crons: 1, cronRuns: cronRuns.slice(0, 1) })).toBe('1 cron scheduled')
   })
 
   test('the narrow bar shows the icon and the word, and hover the detail', () => {
@@ -130,6 +143,36 @@ describe('the activity in the band', () => {
     await $.turn.complete(TURN)
     await $.session.state({ status: 'idle' })
     expect(await ui.find({ type: 'Text', text: /✓ idle <1m ago/ })).toBeDefined()
+    await ui.unmount()
+  })
+
+  test('drops the wakeup when CronDelete ends the loop', async ($, on) => {
+    world(on)
+    on('tool.call', { tool: 'ScheduleWakeup' }, () => ({ result: { scheduledFor: 4 * MIN } }) as never)
+    on('tool.call', { tool: 'CronDelete' }, ($, e) => ({ result: { id: e.id, ...(e.id === 'loop' ? { endedLoopWakeup: true } : {}) } }) as never)
+    await $.session.start(START)
+    const ui = await $.ui.mount(BAND(200))
+    await $.tool.call({ tool: 'ScheduleWakeup', delaySeconds: 240, reason: 'r', prompt: 'p' } as never)
+    await $.tool.call({ tool: 'CronDelete', id: 'other' } as never)
+    expect(await ui.find({ type: 'Text', text: /◐ waiting ↻4m/ })).toBeDefined()
+    await $.tool.call({ tool: 'CronDelete', id: 'loop' } as never)
+    expect(await ui.find({ type: 'Text', text: /✓ idle/ })).toBeDefined()
+    await ui.unmount()
+  })
+
+  test('shows the next run that the cron tools report, until the cron goes', async ($, on) => {
+    world(on)
+    on('tool.call', { tool: 'CronCreate' }, () => ({ result: { id: 'c1', humanSchedule: '', recurring: false, nextFireAt: 7 * MIN } }) as never)
+    on('tool.call', { tool: 'CronList' }, () => ({ result: { jobs: [{ id: 'c1', nextFireAt: 9 * MIN }] } }) as never)
+    on('tool.call', { tool: 'CronDelete' }, ($, e) => ({ result: { id: e.id } }) as never)
+    await $.session.start(START)
+    const ui = await $.ui.mount(BAND(200))
+    await $.tool.call({ tool: 'CronCreate', cron: '7 0 * * *', prompt: 'p' } as never)
+    expect(await ui.find({ type: 'Text', text: /◐ waiting ↻7m/ })).toBeDefined()
+    await $.tool.call({ tool: 'CronList' } as never)
+    expect(await ui.find({ type: 'Text', text: /◐ waiting ↻9m/ })).toBeDefined()
+    await $.tool.call({ tool: 'CronDelete', id: 'c1' } as never)
+    expect(await ui.find({ type: 'Text', text: /✓ idle/ })).toBeDefined()
     await ui.unmount()
   })
 })

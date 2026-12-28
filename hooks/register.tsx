@@ -428,8 +428,9 @@ function keepLimits(bar: Bar, rateLimits: readonly SessionRateLimit[]): void {
   if (rateLimits.length > 0) bar.data.rateLimits = rateLimits
 }
 
-async function measure($: EngineInterface, bar: Bar): Promise<void> {
-  const usage = await $.session.usage({ breakdown: 'summary' })
+// `withSplit` also asks for the context breakdown, which the engine has to count.
+async function measure($: EngineInterface, bar: Bar, { withSplit = true } = {}): Promise<void> {
+  const usage = await $.session.usage(withSplit ? { breakdown: 'summary' } : {})
   bar.data.context = usage.context
   keepLimits(bar, usage.rateLimits)
   bar.data.cost = usage.cost
@@ -564,6 +565,15 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
+  // `session.measure` fires once a turn, but each request inside the turn moves
+  // the cache expiry, the cost and the context.
+  on('turn.step', async function* ($, e, next) {
+    const result = yield* next(e)
+    if (e.agentId === undefined) await measure($, bar, { withSplit: false }).catch(() => undefined)
+
+    return result
+  })
+
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
     if (e.agentId === undefined) {
@@ -626,8 +636,13 @@ export const register: Register = (on, options) => {
 
   on('classic.Stop', async ($, e, next) => {
     const tasks = (e.background_tasks ?? []).map(t => ({ type: t.type, description: t.description }))
-    const crons = (e.session_crons ?? []).length
-    await setActivity($, bar, a => ({ ...a, tasks, crons }))
+    const crons = (e.session_crons ?? []).map(c => c.id)
+    await setActivity($, bar, a => ({
+      ...a,
+      tasks,
+      crons: crons.length,
+      cronRuns: a.cronRuns.filter(r => crons.includes(r.id)),
+    }))
 
     return next(e)
   }).catch(($, e, next) => next(e))
@@ -638,6 +653,42 @@ export const register: Register = (on, options) => {
     if (result) {
       const wakeAt = result.stopped ? null : (result.scheduledFor ?? null)
       await setActivity($, bar, a => ({ ...a, wakeAt }))
+    }
+
+    return ran
+  }).catch(($, e, next) => next(e))
+
+  on('tool.call', { tool: 'CronCreate' }, async ($, e, next) => {
+    const ran = await next(e)
+    const result = ran.result as { id: string; nextFireAt?: number } | null | undefined
+    if (result?.nextFireAt !== undefined) {
+      const run = { id: result.id, nextAt: result.nextFireAt }
+      await setActivity($, bar, a => ({ ...a, cronRuns: [...a.cronRuns.filter(r => r.id !== run.id), run] }))
+    }
+
+    return ran
+  }).catch(($, e, next) => next(e))
+
+  on('tool.call', { tool: 'CronList' }, async ($, e, next) => {
+    const ran = await next(e)
+    const result = ran.result as { jobs?: { id: string; nextFireAt?: number }[] } | null | undefined
+    if (result?.jobs) {
+      const cronRuns = result.jobs.flatMap(j => (j.nextFireAt === undefined ? [] : [{ id: j.id, nextAt: j.nextFireAt }]))
+      await setActivity($, bar, a => ({ ...a, cronRuns }))
+    }
+
+    return ran
+  }).catch(($, e, next) => next(e))
+
+  on('tool.call', { tool: 'CronDelete' }, async ($, e, next) => {
+    const ran = await next(e)
+    const result = ran.result as { id: string; endedLoopWakeup?: true } | null | undefined
+    if (result) {
+      await setActivity($, bar, a => ({
+        ...a,
+        wakeAt: result.endedLoopWakeup ? null : a.wakeAt,
+        cronRuns: a.cronRuns.filter(r => r.id !== result.id),
+      }))
     }
 
     return ran

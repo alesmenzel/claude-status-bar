@@ -50,10 +50,14 @@ export type StatusBar = {
 /** A background task that was pending when the last main-loop turn ended. */
 export type ActivityTask = { type: string; description: string }
 
+/** The next run of a session cron, in ms since the epoch. */
+export type CronRun = { id: string; nextAt: number }
+
 /**
  * What Claude does now, as the session's events report it: the engine's
  * status, whether a main-loop turn runs, what was pending at the last turn's
- * end, and the next `ScheduleWakeup` time. `since` is when the state last
+ * end, the next `ScheduleWakeup` time, and the next runs of the crons whose
+ * time a cron tool reported. `since` is when the state last
  * changed, in ms since the epoch; null before the first event.
  */
 export type Activity = {
@@ -63,6 +67,7 @@ export type Activity = {
   isTurnRunning: boolean
   tasks: ActivityTask[]
   crons: number
+  cronRuns: CronRun[]
   wakeAt: number | null
 }
 

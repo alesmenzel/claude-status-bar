@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- The cache timer, the cost and the context update after each request of a
+  turn. Before, they updated when the turn ended, so in a turn longer than
+  the TTL the timer showed `00:00` while the cache was warm.
+- Hovering the cache segment of a cold cache shows the tokens that the next
+  request writes again: `recache 62k`.
+- The `activity` segment shows the time to the next cron run (`↻7m`) when a
+  cron tool reported it. A session with only crons shows `◐ waiting`, not
+  `✓ idle`.
+- The `activity` segment removes the wakeup when `CronDelete` ends the loop.
+- The hover of the `activity` segment names a subagent task `agent`, not
+  `subagent`.
+- The plugin has an icon.
 - A new segment, `activity`, shows what Claude does now: `● working`,
   `◐ waiting` on background work (shells, subagents, `ScheduleWakeup`
   timers, crons), `▲ needs you`, or `✓ idle`, with the age of the state in

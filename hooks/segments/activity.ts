@@ -11,6 +11,7 @@ export const IDLE: Activity = {
   isTurnRunning: false,
   tasks: [],
   crons: 0,
+  cronRuns: [],
   wakeAt: null,
 }
 
@@ -21,12 +22,18 @@ export type ActivityState = 'needs-you' | 'working' | 'waiting' | 'idle'
 export const activityState = (a: Activity, now: number): ActivityState => {
   if (a.status === 'waiting') return 'needs-you'
   if (a.isTurnRunning) return 'working'
-  if (a.tasks.length > 0 || nextWake(a, now) !== null || a.status === 'busy') return 'waiting'
+  if (a.tasks.length > 0 || a.crons > 0 || nextWake(a, now) !== null || a.status === 'busy') return 'waiting'
 
   return 'idle'
 }
 
-const nextWake = (a: Activity, now: number): number | null => (a.wakeAt !== null && a.wakeAt > now ? a.wakeAt : null)
+// The earliest wakeup or cron run still ahead. A cron whose reported run has
+// passed counts in `crons` alone, until a cron tool reports its next one.
+const nextWake = (a: Activity, now: number): number | null => {
+  const ahead = [a.wakeAt, ...a.cronRuns.map(r => r.nextAt)].filter(at => at !== null).filter(at => at > now)
+
+  return ahead.length > 0 ? Math.min(...ahead) : null
+}
 
 const LOOK: Record<ActivityState, { icon: string; word: string; color: Color }> = {
   'needs-you': { icon: '▲', word: 'needs you', color: 'warning' },
@@ -45,9 +52,12 @@ export const duration = (ms: number): string => {
   return rest === 0 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 60)}h ${rest}m`
 }
 
+// The engine calls a subagent's task `subagent`; the bar says `agent`.
+const taskType = (type: string): string => (type === 'subagent' ? 'agent' : type)
+
 // The first two tasks and a count of the rest: 'shell: npm test, agent: review +1'.
 export const describeTasks = (tasks: readonly ActivityTask[]): string => {
-  const shown = tasks.slice(0, 2).map(t => `${t.type}: ${t.description.slice(0, 40)}`)
+  const shown = tasks.slice(0, 2).map(t => `${taskType(t.type)}: ${t.description.slice(0, 40)}`)
 
   return shown.join(', ') + (tasks.length > 2 ? ` +${tasks.length - 2}` : '')
 }
@@ -112,7 +122,7 @@ export const activity: Segment = {
         : state === 'working'
           ? withSince('Esc stops it')
           : state === 'waiting'
-            ? [...(a.tasks.length > 0 ? [describeTasks(a.tasks)] : []), ...wakesAt, ...(a.status === 'busy' ? ['background agent'] : [])]
+            ? [...(a.tasks.length > 0 ? [describeTasks(a.tasks)] : []), ...wakesAt, ...(a.crons > 0 ? [`${count(a.crons, 'cron')} scheduled`] : []), ...(a.status === 'busy' ? ['background agent'] : [])]
             : withSince('nothing pending')
     const fitting = forms.find(f => f.length <= width)
     const text = fitting ?? (width >= ACTIVITY_CELLS.wide && forms[0] !== undefined ? forms[0] : detail(state, a, now))
