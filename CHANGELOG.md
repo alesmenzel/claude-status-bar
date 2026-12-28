@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A new segment, `session`, shows the start of the session id (`⧉ 6887ab04`).
+  A click copies the full id and shows it in a toast. On a crowded or narrow
+  bar it is only the icon. It is last in the default `segments`. A `segments`
+  list that you set yourself does not get it: add `session` to it.
+- With `session`, the bar shows the short id from 160 columns and the icon
+  from 151 columns. Below 151 columns the bar is narrow, and the icon needs
+  82 columns.
 - A new segment, `activity`, shows what Claude does now: `● working`,
   `◐ waiting` on background work (shells, subagents, `ScheduleWakeup`
   timers, crons), `▲ needs you`, or `✓ idle`, with the age of the state in
