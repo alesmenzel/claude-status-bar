@@ -9,7 +9,9 @@ import type { Activity, StatusBarRun } from '../types'
 // (the segment's id); the first run of the area carries `hoverRuns`, drawn in
 // the same cells while the pointer is over the area. Both views are padded to
 // one width, so nothing moves on hover.
-export type Run = StatusBarRun & { area?: string; hoverRuns?: readonly Run[] }
+//
+// The runs of a segment that is a button carry `area` and `isButton`.
+export type Run = StatusBarRun & { area?: string; hoverRuns?: readonly Run[]; isButton?: true }
 
 export type Split = { sys: number; mcp: number; tools: number; conv: number }
 
@@ -27,6 +29,9 @@ export type BarData = {
   ctxDelta?: number
   // What Claude does now; missing where no session event has set it.
   activity?: Activity
+  sessionId?: string
+  // When the person last copied the session id, in ms since the epoch.
+  copiedAt?: number
 }
 
 // What a segment draws from.
@@ -85,6 +90,9 @@ export type Segment = {
   // (above or below the prompt; the status line has no pointer). `width` is
   // what `render` drew; a hover wider than that widens both views.
   hover?: (ctx: SegmentContext, width: number) => readonly Run[] | null
+  // Drawn as one button, with no hover view. The status line, which takes no
+  // press, leaves it out.
+  isButton?: true
 }
 
 // Below this width the bar shortens the meters and drops the legend.

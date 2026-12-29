@@ -12,6 +12,10 @@ export type World = {
   deny?: string
   statuses: (string | undefined)[]
   commands: string[]
+  sessionId?: string
+  copies: { text: string; surface?: string }[]
+  copyFailure?: 'no-clipboard'
+  toasts: (string | undefined)[]
   clock: ReturnType<typeof mock.clock>
 }
 
@@ -54,7 +58,7 @@ export const configRow = (
 export const statusBarRows = (provider = 'status-bar@inline'): ConfigRow[] => [
   configRow('show', true, provider, 'boolean'),
   configRow('position', 'above', provider, 'choice'),
-  configRow('segments', 'activity,limit5h+limit7d+limitSpend,ctx,cost,cache', provider),
+  configRow('segments', 'activity,limit5h+limit7d+limitSpend,ctx,cost,cache,session', provider),
   configRow('budgetUsd', 10, provider, 'number'),
 ]
 
@@ -70,6 +74,8 @@ export const world = (on: On, store: Record<string, unknown> = {}): World => {
     sets: [],
     statuses: [],
     commands: [],
+    copies: [],
+    toasts: [],
     clock: mock.clock(on, { now: 0 }),
   }
   // The session's state, as the engine keeps it: a value and its version per key.
@@ -101,6 +107,17 @@ export const world = (on: On, store: Record<string, unknown> = {}): World => {
   })
   on('ui.status', ($, e) => {
     w.statuses.push(e.text)
+    return { value: undefined } as never
+  })
+  on('session.id', () => (w.sessionId === undefined ? { deny: 'no session' } : { value: w.sessionId }) as never)
+  on('ui.copy', ($, e) => {
+    w.copies.push({ text: e.text, surface: e.surface })
+    return {
+      value: w.copyFailure === undefined ? { isCopied: true } : { isCopied: false, reason: w.copyFailure },
+    } as never
+  })
+  on('ui.toast', ($, e) => {
+    w.toasts.push(e.text)
     return { value: undefined } as never
   })
   on('session.start', () => ({ cwd: '/' }))

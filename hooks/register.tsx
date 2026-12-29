@@ -8,12 +8,13 @@ import type {
   RenderElement,
   SessionRateLimit,
   Timer,
+  UiPressArgument,
 } from 'claude-code'
 
 import type { Activity, StatusBarRun, StatusBarSegmentResult, StatusBarSegmentSpec } from '../types'
 import type { BarData, Run, Segment, SegmentContext } from './segment'
 import { label, runsWidth, splitContext, WIDE_COLUMNS } from './segment'
-import { BUILTIN_SEGMENTS, IDLE } from './segments'
+import { BUILTIN_SEGMENTS, IDLE, session } from './segments'
 
 export * from './segment'
 export * from './segments'
@@ -33,7 +34,7 @@ export type Position = (typeof POSITIONS)[number]
 // beside the meter for a terminal with no pointer. The limit segments draw
 // only the windows the account reports: 5h and 7d on a Pro or Max plan, the
 // spend limit on an Enterprise seat.
-export const DEFAULT_SEGMENTS = 'activity,limit5h+limit7d+limitSpend,ctx,cost,cache'
+export const DEFAULT_SEGMENTS = 'activity,limit5h+limit7d+limitSpend,ctx,cost,cache,session'
 
 export type Config = {
   layout: string[][]
@@ -140,6 +141,7 @@ const padRuns = (runs: readonly Run[], width: number): Run[] => {
 const drawSegment = (segment: Segment, ctx: SegmentContext): Run[] | null => {
   const drawn = segment.render(ctx)
   if (drawn === null || drawn.length === 0) return null
+  if (segment.isButton) return drawn.map(r => ({ ...r, area: segment.id, isButton: true as const }))
   const hover = segment.hover?.(ctx, runsWidth(drawn))
   if (hover === null || hover === undefined || hover.length === 0) return [...drawn]
   const width = Math.max(runsWidth(drawn), runsWidth(hover))
@@ -195,7 +197,7 @@ const clip = (groups: readonly Run[][], columns: number): Run[][] => {
   if (kept.length === 0 || widthOf(kept) <= columns) return kept
   const runs: Run[] = []
   let room = Math.max(0, columns)
-  for (const { area: _area, hoverRuns: _hover, ...run } of kept[0]!) {
+  for (const { area: _area, hoverRuns: _hover, isButton: _button, ...run } of kept[0]!) {
     if (room === 0) break
     // A cut area loses its hover view: the two would no longer line up.
     const text = run.text.slice(0, room)
@@ -239,7 +241,7 @@ export const plainText = (groups: readonly (readonly Run[])[]): string =>
 const LABEL_COLOR = 'subtle'
 const VALUE_COLOR = 'inactive'
 
-type Table = Pick<Elements['terminal'], 'Box' | 'Text'>
+type Table = Pick<Elements['terminal'], 'Box' | 'Button' | 'Text'>
 
 // A group's runs split into pieces: plain runs, and each hover area whole.
 type Piece = { area?: string; runs: Run[] }
@@ -259,17 +261,36 @@ const piecesOf = (runs: readonly Run[]): Piece[] => {
 // until the pointer is on the area, its hover view in the same cells.
 export const hoverAreaKey = (id: string): string => `status-bar-hover-${id}`
 
-export const drawBar = ({ Box, Text }: Table, groups: readonly (readonly Run[])[], width: number): RenderElement => {
+export const buttonKey = (id: string): string => `status-bar-button-${id}`
+
+// Runs when the person presses the segment `id`.
+export type OnPress = (id: string, press: UiPressArgument) => Promise<unknown>
+
+export const drawBar = (
+  { Box, Button, Text }: Table,
+  groups: readonly (readonly Run[])[],
+  width: number,
+  onPress: OnPress,
+): RenderElement => {
+  const colored = (runs: readonly Run[]): RenderElement[] =>
+    runs.map((run, j) => (
+      <Text key={String(j)} color={run.color ?? (run.tone === 'label' ? LABEL_COLOR : VALUE_COLOR)}>
+        {run.text}
+      </Text>
+    ))
   const line = (key: string, runs: readonly Run[]): RenderElement => (
     <Text key={key} wrap="truncate" mono tabular>
-      {runs.map((run, j) => (
-        <Text key={String(j)} color={run.color ?? (run.tone === 'label' ? LABEL_COLOR : VALUE_COLOR)}>
-          {run.text}
-        </Text>
-      ))}
+      {colored(runs)}
     </Text>
   )
   const piece = ({ area, runs }: Piece, j: number): RenderElement => {
+    if (area !== undefined && runs[0]?.isButton) {
+      return (
+        <Button key={buttonKey(area)} plain onPress={press => onPress(area, press)}>
+          {colored(runs)}
+        </Button>
+      )
+    }
     const hoverRuns = runs[0]?.hoverRuns
     if (area === undefined || hoverRuns === undefined) return line(`p${j}`, runs)
 
@@ -287,8 +308,8 @@ export const drawBar = ({ Box, Text }: Table, groups: readonly (readonly Run[])[
     <Box flexDirection="row" justifyContent="space-between" width={width} height={1}>
       {groups.map((runs, i) => {
         const pieces = piecesOf(runs)
-        // A group with no hover area stays one Text, as it always was.
-        if (pieces.every(p => p.runs[0]?.hoverRuns === undefined)) return line(String(i), runs)
+        // A group with no hover area or button stays one Text, as it always was.
+        if (pieces.every(p => p.runs[0]?.hoverRuns === undefined && !p.runs[0]?.isButton)) return line(String(i), runs)
 
         return (
           <Box key={`g${i}`} flexDirection="row" flexShrink={0}>
@@ -359,9 +380,17 @@ function segmentsOf(bar: Bar): ReadonlyMap<string, Segment> {
   return all
 }
 
-async function groupsAt($: EngineInterface, bar: Bar, columns: number): Promise<Run[][]> {
-  return fit(bar.config.layout, segmentsOf(bar), {
-    data: { ...bar.data, activity: await read($, activity) },
+async function groupsAt(
+  $: EngineInterface,
+  bar: Bar,
+  columns: number,
+  segments: ReadonlyMap<string, Segment> = segmentsOf(bar),
+): Promise<Run[][]> {
+  // Read at each draw: a /clear or a resume changes the id.
+  const sessionId = await $.session.id().catch(() => undefined)
+
+  return fit(bar.config.layout, segments, {
+    data: { ...bar.data, activity: await read($, activity), sessionId },
     now: await $.clock.now(),
     columns,
     budgetUsd: bar.config.budgetUsd,
@@ -387,7 +416,26 @@ async function refresh($: EngineInterface, bar: Bar): Promise<void> {
   // Moved here from the band or the hint: take it off there.
   if (!bar.isOnStatus) $.ui.invalidate('ui.render')
   bar.isOnStatus = true
-  $.ui.status((await isBarHidden($, bar)) ? undefined : plainText(await groupsAt($, bar, STATUS_COLUMNS)))
+  const segments = new Map([...segmentsOf(bar)].filter(([, s]) => !s.isButton))
+  $.ui.status((await isBarHidden($, bar)) ? undefined : plainText(await groupsAt($, bar, STATUS_COLUMNS, segments)))
+}
+
+// Copies the full session id. The toast shows it too, so that the person can
+// select it by hand where the copy fails.
+async function copySessionId($: EngineInterface, bar: Bar, press: UiPressArgument): Promise<void> {
+  const id = await $.session.id()
+  const copy = await $.ui.copy({ text: id, surface: press.surface })
+  if (copy.isCopied) {
+    bar.data.copiedAt = await $.clock.now()
+    $.ui.toast(`Copied session id ${id}`)
+  } else {
+    $.ui.toast(`Could not copy (${copy.reason}). Session id: ${id}`, { timeoutMs: 15_000 })
+  }
+  await refresh($, bar)
+}
+
+async function pressSegment($: EngineInterface, bar: Bar, id: string, press: UiPressArgument): Promise<void> {
+  if (id === session.id) await copySessionId($, bar, press)
 }
 
 const TICK_MS = 1000
@@ -699,7 +747,7 @@ export const register: Register = (on, options) => {
     if (bar.config.position !== 'above' || e.props.hasSurvey || (await isBarHidden($, bar))) return next(e)
     const columns = e.props.bodyColumns
 
-    return drawBar($.ui.resolve(e), await groupsAt($, bar, columns), columns)
+    return drawBar($.ui.resolve(e), await groupsAt($, bar, columns), columns, (id, press) => pressSegment($, bar, id, press))
   })
 
   on('ui.render', { component: 'PromptHint' }, async ($, e, next) => {
@@ -707,12 +755,12 @@ export const register: Register = (on, options) => {
     if (bar.config.position !== 'below' || (await isBarHidden($, bar))) return hint
     // The hint line is indented by two cells on each side.
     const columns = Math.max(20, (e.viewport?.columns ?? 100) - 4)
-    const { Box, Text } = $.ui.resolve(e)
+    const { Box, Button, Text } = $.ui.resolve(e)
 
     return (
       <Box flexDirection="column">
         {hint}
-        {drawBar({ Box, Text }, await groupsAt($, bar, columns), columns)}
+        {drawBar({ Box, Button, Text }, await groupsAt($, bar, columns), columns, (id, press) => pressSegment($, bar, id, press))}
       </Box>
     )
   })
